@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.npm-cache/
+backend/src/generated/
+backend/.postgres/
+backend/.mail-sink/
+test-results/

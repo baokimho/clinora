@@ -1,0 +1,47 @@
+# Sano Vaan backend
+
+Use Node.js 24 LTS, npm, and PostgreSQL. Run the following commands from the repository root.
+
+## Local setup
+
+1. Start PostgreSQL with `docker compose -f backend/compose.yaml up -d`. If you already run PostgreSQL, create a database and configure its connection URL instead. The Compose credentials are for local development.
+2. Copy `backend/.env.example` to `backend/.env`. On PowerShell, run `Copy-Item backend/.env.example backend/.env`. Set `DATABASE_URL` if needed, then replace the placeholder `SESSION_SECRET` with a random value. Generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+3. Run `npm ci --prefix backend`, `npm run migrate --prefix backend`, then `npm run generate --prefix backend`. On a fresh database, migrations create users, sessions, completions, and reset tokens. Existing users sign in again after the beta migration.
+4. Run `npm run dev --prefix backend` in one terminal. In a second terminal, run `npm ci` and `npm run dev`. Open the Vite address, usually `http://localhost:5173`.
+5. For the built frontend, run `npm run build` then `npm run preview` while the API is running. The default preview is `http://localhost:4173`.
+
+Vite forwards `/api` to `http://127.0.0.1:3001` in both modes. If the backend port changes, set `API_PROXY_TARGET` in the root `.env`. If the Vite address changes, add its exact origin to `AUTH_ORIGINS` in `backend/.env`.
+
+## API
+
+| Method and route | Result |
+| --- | --- |
+| `POST /api/auth/register` | Accepts JSON `{ email, password }`. Creates a user and signs in. Returns `201` and `{ user }`. |
+| `POST /api/auth/login` | Accepts the same fields. Returns `200` and `{ user }` on success, or a generic `401` for invalid credentials. |
+| `GET /api/auth/me` | Returns `200` and `{ user }` with a valid session, or `401`. |
+| `POST /api/auth/logout` | Deletes the session and clears the cookie. Returns `204`. |
+| `POST /api/auth/forgot-password` | Accepts `{ email }`. Returns the same `202` for known and unknown accounts. |
+| `POST /api/auth/reset-password` | Accepts `{ token, password }`. A valid unused link returns `204` and invalidates earlier sessions. |
+| `GET /api/progress` | Returns the signed-in account’s `{ completions }`. |
+| `PUT /api/progress/:lessonId` | Returns `{ completion }` with the original timestamp and revision on retry. |
+
+The user payload contains `id`, `email`, and `createdAt`. POST and PUT requests need an exact allowed `Origin`. Per-IP limits in one API process are 10 sign-ins, five reset-link requests, and 10 reset submissions per 15 minutes. Sessions expire after seven days. Guest progress stays browser-local. Signed-in progress uses the account’s database records.
+
+## Same-origin release and staging
+
+1. Provision PostgreSQL with persistent storage. For a local disposable database, use the development Compose service or create a new database in your local PostgreSQL instance.
+2. For a local release on `http://127.0.0.1:4180`, set `API_PORT=4180`, `STATIC_DIR=../dist`, `NODE_ENV=development`, `AUTH_ORIGINS=http://127.0.0.1:4180`, `PUBLIC_ORIGIN=http://127.0.0.1:4180`, and `MAIL_SINK_DIR=.mail-sink` in `backend/.env`. Keep the inbox in a hidden backend directory or outside the frontend workspace because it contains usable reset links.
+3. Build with `npm ci`, `npm ci --prefix backend`, `npm run build`, and `npm run build --prefix backend`. Run `npm run migrate --prefix backend` as the release step. Drain old API processes before applying the session-format migration.
+4. Start with `npm start --prefix backend`. Express serves the built frontend from `STATIC_DIR` and mounts `/api` on the same origin. Hash routes work on refresh. To run Vite against this API, set the root `API_PROXY_TARGET` and add the Vite origin to `AUTH_ORIGINS`.
+
+For hosted staging, set `NODE_ENV=production` and configure `DATABASE_URL` and a generated `SESSION_SECRET`. Put the public HTTPS origin in `PUBLIC_ORIGIN` and `AUTH_ORIGINS`. Place the API behind a TLS reverse proxy that overwrites forwarded headers and set `TRUST_PROXY` to that proxy’s trusted address or subnet. Set `SMTP_URL` to the provider’s authenticated SMTP URL, `MAIL_FROM` to an approved sender, and `SUPPORT_EMAIL` to a staffed address. Production uses a Secure cookie and rejects local mail sinks. Multiple instances require the same session secret, shared PostgreSQL, and a shared edge rate limit.
+
+Reset links expire after 30 minutes. The database stores digests and credential versions, and a successful reset consumes its token and updates the password in one transaction. Sessions with an earlier credential version cannot use protected endpoints. The UI strips the fragment token when it opens the reset screen.
+
+## Checks
+
+Run `npm test --prefix backend` with a dedicated PostgreSQL test database, a running API, and `MAIL_SINK_DIR`. From `backend/`, use `node --env-file=<file> --test` when using a separate environment file. Set `AUTH_TEST_URL` if the API uses a port other than 3001.
+
+Run `npm test` for frontend regression. For live account and recovery checks, set `AUTH_E2E=1` and `AUTH_MAIL_SINK` to the test inbox’s absolute path. For the local release set `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4180`. Browser tests create sample users. Restart the local test API between API and browser suites to reset its per-process limits.
+
+Security references [OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html), [OWASP password recovery](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), and [Express production security](https://expressjs.com/en/advanced/best-practice-security.html).

@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sano_vaan
+      POSTGRES_PASSWORD: sano_vaan
+      POSTGRES_DB: sano_vaan
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db:/var/lib/postgresql
+volumes:
+  db:
