@@ -1,5 +1,8 @@
 {
   "delivery-door-b": 3,
+  "delivery-vocabulary": 1,
+  "delivery-listen-and-speak": 1,
+  "delivery-conversation": 1,
   "maintenance-reschedule": 2,
   "apartment-viewing-reschedule": 2
 }

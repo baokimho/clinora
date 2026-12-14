@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { lessonCatalogue, type LessonSummary } from '../content/lesson-catalogue'
+import { deliveryLessons, lessonCatalogue, scriptedLessons, type LessonSummary } from '../content/lesson-catalogue'
+import { deliveryTopic } from '../content/delivery-topic'
 import { LessonRoom } from './LessonRoom'
 import { AuthControls } from './AuthControls'
 import { Help, Privacy, ResetPassword } from './AccountPages'
@@ -7,10 +8,10 @@ import { useAuth } from './useAuth'
 import { useProgress } from './useProgress'
 import './shell.css'
 
-const destinations = [
-  { id: 'home', label: 'Home', icon: 'M3 10 12 3l9 7M5 9v11h5v-6h4v6h5V9' },
-  { id: 'library', label: 'Library', icon: 'M4 5h6a2 2 0 0 1 2 2v13a3 3 0 0 0-3-2H4zm16 0h-6a2 2 0 0 0-2 2v13a3 3 0 0 1 3-2h5z' },
-  { id: 'progress', label: 'Progress', icon: 'M4 20h16M7 16v-4m5 4V8m5 8V4' },
+const modes = [
+  { id: 'vocabulary', label: 'Vocabulary', start: 'Start vocabulary' },
+  { id: 'listen-and-speak', label: 'Listen & Speak', start: 'Start listening and speaking' },
+  { id: 'conversation', label: 'Conversation', start: 'Start conversation' },
 ] as const
 
 function plainClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -57,16 +58,24 @@ export function App() {
   const isReset = hash === '#/reset-password'
   const isPrivacy = hash === '#/privacy'
   const isHelp = hash === '#/help'
+  const mode = modes.find(item => hash === `#/${item.id}`) ?? modes[0]
   const destination = hash === '#/progress' ? 'progress'
-    : hash === '#/library' || hash.startsWith('#/lesson/') ? 'library' : 'home'
+    : hash === '#/library' || missingLesson ? 'library' : hash === '#/home' ? 'home' : mode.id
+  const showMode = !isReset && !isPrivacy && !isHelp && destination === mode.id && !lesson
   const origin = window.history.state?.lessonOrigin
+  const lessonKind = deliveryLessons.find(activity => activity.id === lesson?.id)?.kind
+  const lessonMode = modes.find(item => item.id === lessonKind)
+  const modeLesson = deliveryLessons.find(activity => activity.kind === mode.id)
   const exit = origin === 'home' ? { href: '#/home', label: 'Back to Home' }
     : origin === 'progress' ? { href: '#/progress', label: 'Back to Progress' }
+    : lessonMode ? { href: `#/${lessonMode.id}`, label: `Back to ${lessonMode.label}` }
     : { href: '#/library', label: 'Back to lessons' }
-  const featured = lessonCatalogue[0]
+  const featured = scriptedLessons[0]
   const title = lesson?.title ?? (missingLesson ? 'Lesson unavailable' : isReset ? 'Reset password'
-    : isPrivacy ? 'Privacy' : isHelp ? 'Help' : destinations.find(item => item.id === destination)?.label)
-  const completedLessons = lessonCatalogue.filter(item => progress.ids.includes(item.id))
+    : isPrivacy ? 'Privacy' : isHelp ? 'Help' : showMode ? mode.label
+    : destination === 'progress' ? 'Progress' : destination === 'library' ? 'Library' : 'Home')
+  const completedCalls = scriptedLessons.filter(item => progress.ids.includes(item.id))
+  const completedActivities = deliveryLessons.filter(activity => progress.ids.includes(activity.id))
 
   useEffect(() => {
     function sync() {
@@ -111,7 +120,7 @@ export function App() {
   function exitLesson(event: MouseEvent<HTMLAnchorElement>) {
     if (!plainClick(event)) return
     event.preventDefault()
-    if (origin === 'home' || origin === 'library' || origin === 'progress') window.history.back()
+    if (origin === 'home' || origin === 'library' || origin === 'progress' || (lessonMode && origin === lessonMode.id)) window.history.back()
     else window.location.replace(exit.href)
   }
 
@@ -136,19 +145,18 @@ export function App() {
             ? <span className="wordmark">Sano <span>Vaan</span></span>
             : <a className="wordmark" href="#/home">Sano <span>Vaan</span></a>}
           {!lesson && (
-            <nav className="app-nav" aria-label="Main navigation">
-              {destinations.map(item => (
-                <a key={item.id} href={`#/${item.id}`} aria-current={
-                  !isReset && !isPrivacy && !isHelp && destination === item.id ? 'page' : undefined
-                }>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                    <path d={item.icon} />
-                  </svg>
-                  {item.label}
-                </a>
-              ))}
-            </nav>
+            <>
+              <nav className="app-nav" aria-label="Learning modes">
+                {modes.map(item => (
+                  <a key={item.id} href={`#/${item.id}`}
+                    aria-current={showMode && mode.id === item.id ? 'page' : undefined}>{item.label}</a>
+                ))}
+              </nav>
+              <div className="header-links">
+                <a href="#/library" aria-current={hash === '#/library' ? 'page' : undefined}>Library</a>
+                <a href="#/progress" aria-current={hash === '#/progress' ? 'page' : undefined}>Progress</a>
+              </div>
+            </>
           )}
           <AuthControls visible={!lesson && !isReset} auth={auth} locationKey={hash} signInIntent={signInIntent} />
         </div>
@@ -184,7 +192,7 @@ export function App() {
           <section className="shell-page" aria-labelledby="page-title">
             <h1 id="page-title" ref={heading} tabIndex={-1}>Library</h1>
             <p className="page-intro">Choose an everyday situation to practise.</p>
-            <LessonCards lessons={lessonCatalogue} onOpen={openLesson} />
+            <LessonCards lessons={scriptedLessons} onOpen={openLesson} />
           </section>
         ) : destination === 'progress' ? (
           <section className="shell-page" aria-labelledby="page-title">
@@ -196,12 +204,27 @@ export function App() {
                   <p role="alert">Could not load your progress.</p>
                   <button type="button" className="secondary" onClick={progress.retryLoad}>Retry progress</button>
                 </div>
-              ) : <><div className="progress-summary">
-              <p><strong>{completedLessons.length}</strong> of {lessonCatalogue.length} lessons completed</p>
-              <progress aria-label="Lessons completed" max={lessonCatalogue.length} value={completedLessons.length} />
+              ) : <>
+            <section className="progress-summary" aria-labelledby="topic-progress">
+              <h2 id="topic-progress">{deliveryTopic.title}</h2>
+              <p>{completedActivities.length} of {modes.length} activities completed</p>
+              <ol className="topic-progress" role="list">
+                {modes.map(item => (
+                  <li key={item.id}>
+                    <a href={`#/${item.id}`}>{item.label}</a>
+                    <span>{completedActivities.some(activity => activity.kind === item.id) ? 'Completed'
+                      : 'Not completed'}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+            <div className="progress-summary">
+              <h2>Scripted calls</h2>
+              <p><strong>{completedCalls.length}</strong> of {scriptedLessons.length} lessons completed</p>
+              <progress aria-label="Scripted calls completed" max={scriptedLessons.length} value={completedCalls.length} />
             </div>
-            {completedLessons.length ? (
-              <LessonCards lessons={completedLessons} onOpen={openLesson} />
+            {completedCalls.length ? (
+              <LessonCards lessons={completedCalls} onOpen={openLesson} />
             ) : (
               <div className="progress-empty">
                 <h2>Complete your first lesson</h2>
@@ -209,6 +232,20 @@ export function App() {
                 <a className="primary app-action" href="#/library">Browse lessons</a>
               </div>
             )}</>}
+          </section>
+        ) : showMode ? (
+          <section className="shell-page" aria-labelledby="page-title">
+            <h1 id="page-title" ref={heading} tabIndex={-1}>{mode.label}</h1>
+            <div className="featured-lesson">
+              <div className="featured-content">
+                <h2>{deliveryTopic.title}</h2>
+                <p>{deliveryTopic.goal}</p>
+                {modeLesson && (
+                  <a className="primary app-action" id={`launch-${modeLesson.id}`}
+                    href={`#/lesson/${modeLesson.id}`} onClick={openLesson}>{mode.start}</a>
+                )}
+              </div>
+            </div>
           </section>
         ) : (
           <section className="shell-page home-page" aria-labelledby="page-title">
@@ -228,7 +265,7 @@ export function App() {
           </section>
         )}
       </main>
-      {!lesson && <footer className="shell-footer"><a href="#/privacy">Privacy</a><a href="#/help">Help</a></footer>}
+      {!lesson && <footer className="shell-footer"><a href="#/home">Home</a><a href="#/privacy">Privacy</a><a href="#/help">Help</a></footer>}
     </>
   )
 }

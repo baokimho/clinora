@@ -13,6 +13,7 @@ import { Prisma, PrismaClient } from './generated/prisma/client.js'
 import revisions from './lesson-revisions.json' with { type: 'json' }
 import { hashPassword, normalizeEmail, validPassword } from './password.js'
 import { recoveryRoutes } from './recovery.js'
+import { conversationRoutes } from './conversation.js'
 
 declare module 'express-session' {
   interface SessionData {
@@ -78,7 +79,12 @@ const app = express()
 app.disable('x-powered-by')
 if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY)
 app.use(helmet({
-  contentSecurityPolicy: { directives: { upgradeInsecureRequests: production ? [] : null } },
+  contentSecurityPolicy: {
+    directives: {
+      upgradeInsecureRequests: production ? [] : null,
+      mediaSrc: ["'self'", 'blob:'],
+    },
+  },
   strictTransportSecurity: production,
   referrerPolicy: { policy: 'no-referrer' },
 }))
@@ -100,6 +106,7 @@ api.use((req, res, next) => {
 })
 api.get('/meta', (_req, res) => res.json({ supportEmail: normalizeEmail(process.env.SUPPORT_EMAIL) ?? null }))
 api.use(express.json({ limit: '4kb' }))
+api.use('/conversation', conversationRoutes())
 api.use(session({
   name: cookieName,
   secret,

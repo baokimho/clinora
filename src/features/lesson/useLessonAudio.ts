@@ -39,7 +39,8 @@ export function useLessonAudio(onSettled?: (clip: AudioClip) => void) {
 
   function replay(clip: AudioClip) {
     stop()
-    const audio = new Audio(import.meta.env.BASE_URL + clip.path)
+    const source = clip.path.startsWith('blob:') ? clip.path : import.meta.env.BASE_URL + clip.path
+    const audio = new Audio(source)
     current.current = { element: audio, clip }
     setClip(clip)
     audio.onplaying = () => {

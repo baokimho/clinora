@@ -31,5 +31,5 @@ test('sign up, restore on reload, sign out and sign in from the app shell', asyn
   await dialog.getByRole('button', { name: 'Sign in' }).click()
   await expect(shell.getByRole('button', { name: 'Sign out' })).toBeFocused()
   await shell.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Start lesson' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Start vocabulary' })).toBeVisible()
 })

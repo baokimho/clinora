@@ -10,10 +10,11 @@ const playbackLabels = {
   error: 'Audio unavailable',
 }
 
-export function PlaybackControls({ clip, audio, playLabel }: {
+export function PlaybackControls({ clip, audio, playLabel, disabled }: {
   clip: AudioClip
   audio: ReturnType<typeof useLessonAudio>
   playLabel: string
+  disabled?: boolean
 }) {
   const { pause, replay, resume } = audio
   const status = audio.clip?.path === clip.path ? audio.status : 'idle'
@@ -23,7 +24,7 @@ export function PlaybackControls({ clip, audio, playLabel }: {
 
   return (
     <div className="player-controls">
-      <button type="button" className="quiet"
+      <button type="button" className="quiet" disabled={disabled}
         onClick={active ? pause : status === 'paused' ? resume : () => replay(clip)}>
         {label}
       </button>

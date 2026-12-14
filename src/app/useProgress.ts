@@ -4,7 +4,7 @@ import type { useAuth } from './useAuth'
 
 const completionKey = (id: string) => 'sano-vaan:completed:' + id
 type Load = { owner: string; ids: string[]; status: 'loading' | 'ready' | 'error' }
-type Pending = { id: string; owner: string; state: 'saving' | 'error' }
+type Pending = { id: string; owner?: string; state: 'saving' | 'error' }
 
 export function useProgress(auth: ReturnType<typeof useAuth>) {
   const [guest, setGuest] = useState(() => {
@@ -71,7 +71,7 @@ export function useProgress(auth: ReturnType<typeof useAuth>) {
   async function save(id: string, accountId: string) {
     const item: Pending = { id, owner: accountId, state: 'saving' }
     const key = accountId + ':' + id
-    if (!isCurrent(accountId) || writes.current.has(key)) return
+    if (!isCurrent(accountId) || writes.current.has(key) || (load?.owner === accountId && load.ids.includes(id))) return
     writes.current.add(key)
     update(item, 'saving')
     try {
@@ -101,7 +101,13 @@ export function useProgress(auth: ReturnType<typeof useAuth>) {
       void save(id, owner)
     } else {
       setGuest(ids => ids.includes(id) ? ids : [...ids, id])
-      try { localStorage.setItem(completionKey(id), '1') } catch { /* Keep progress for this visit. */ }
+      const item: Pending = { id, state: 'error' }
+      try {
+        localStorage.setItem(completionKey(id), '1')
+        update(item, null)
+      } catch {
+        update(item, 'error')
+      }
     }
   }
 
@@ -117,6 +123,6 @@ export function useProgress(auth: ReturnType<typeof useAuth>) {
     pending: pending.filter(item => item.owner === owner),
     complete,
     retryLoad: () => setRequest(value => value + 1),
-    retrySave: (id: string) => { if (owner) void save(id, owner) },
+    retrySave: complete,
   }
 }

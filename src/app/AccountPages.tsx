@@ -63,6 +63,8 @@ export function Privacy({ headingRef }: { headingRef: HeadingRef }) {
       <p>We store your account email, a password hash, and the completion date and revision of each lesson you finish while signed in.</p>
       <p>A session cookie keeps you signed in. Guest progress stays in browser storage. Signing in keeps account progress separate from guest progress.</p>
       <p>Password recovery uses a temporary link sent to your account email.</p>
+      <p>Conversation sends your typed practice messages, earlier replies and the lesson scenario to OpenAI through Sano Vaan’s server. We keep the active chat in the lesson and save lesson completion separately. Microphone recordings stay in the browser.</p>
+      <p>We send requests with response storage turned off. OpenAI may still retain chat content for abuse monitoring. Avoid sharing personal information in practice messages. <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI API data controls</a>.</p>
       <p>For questions about your data, visit <a href="#/help">Help</a>.</p>
     </section>
   )

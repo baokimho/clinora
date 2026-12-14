@@ -1,5 +1,12 @@
-import type { Scenario } from '../scenario.types'
+import type { Line, Scenario } from '../scenario.types'
 import revisions from '../../../backend/src/lesson-revisions.json'
+import { deliveryConversation } from '../../../backend/src/delivery-conversation'
+
+export const deliveryEntranceQuestion: Line = {
+  speaker: 'You',
+  finnish: 'Anteeksi, A- vai B-ovella?',
+  english: 'Sorry, are you at entrance A or B?',
+}
 
 export const deliveryDoorB: Scenario = {
   id: 'delivery-door-b',
@@ -27,17 +34,12 @@ export const deliveryDoorB: Scenario = {
   },
   opening: {
     speaker: 'Courier',
-    finnish: 'Moi! Mä oon B-ovella. Pääsetkö alas?',
-    english: 'Hi! I’m at entrance B. Can you come down?',
+    ...deliveryConversation.opening,
     audio: { path: 'audio/delivery-door-b/opening.wav', demo: true },
   },
   clarification: {
     label: 'Ask which entrance',
-    question: {
-      speaker: 'You',
-      finnish: 'Anteeksi, A- vai B-ovella?',
-      english: 'Sorry, are you at entrance A or B?',
-    },
+    question: deliveryEntranceQuestion,
     reply: {
       speaker: 'Courier',
       finnish: 'B-ovella, kadun puolella.',

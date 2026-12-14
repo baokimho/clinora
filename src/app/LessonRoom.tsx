@@ -1,6 +1,9 @@
 import { useState, type MouseEvent, type Ref } from 'react'
 import { resolveActivity, type LessonSummary } from '../content/lesson-catalogue'
 import { InboxLesson } from '../features/lesson/InboxLesson'
+import { VocabularyLesson } from '../features/lesson/VocabularyLesson'
+import { ListenAndSpeakLesson } from '../features/lesson/ListenAndSpeakLesson'
+import { ConversationLesson } from '../features/lesson/ConversationLesson'
 
 export function LessonRoom({ lesson, headingRef, exit, onExit, onComplete }: {
   lesson: LessonSummary
@@ -10,6 +13,7 @@ export function LessonRoom({ lesson, headingRef, exit, onExit, onComplete }: {
   onComplete: () => void
 }) {
   const [step, setStep] = useState<{ current: number; total: number } | null>(null)
+  const activity = resolveActivity(lesson.id)
   return (
     <section className="lesson-room" aria-labelledby="room-title">
       <header className="room-header">
@@ -22,7 +26,18 @@ export function LessonRoom({ lesson, headingRef, exit, onExit, onComplete }: {
         <h1 id="room-title" ref={headingRef} tabIndex={-1}>{lesson.title}</h1>
         <p className="lesson-goal">{lesson.goal}</p>
       </header>
-      <InboxLesson scenario={resolveActivity(lesson.id)} onComplete={onComplete} onStep={setStep} />
+      {activity?.kind === 'scripted-call' && (
+        <InboxLesson scenario={activity.scenario} onComplete={onComplete} onStep={setStep} />
+      )}
+      {activity?.kind === 'vocabulary' && (
+        <VocabularyLesson activity={activity} onComplete={onComplete} onStep={setStep} />
+      )}
+      {activity?.kind === 'listen-and-speak' && (
+        <ListenAndSpeakLesson activity={activity} onComplete={onComplete} onStep={setStep} />
+      )}
+      {activity?.kind === 'conversation' && (
+        <ConversationLesson activity={activity} onComplete={onComplete} />
+      )}
     </section>
   )
 }
