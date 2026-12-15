@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 
 type Recording =
   | { phase: 'idle' | 'requesting' | 'recording' | 'stopping' }
-  | { phase: 'ready'; url: string }
+  | { phase: 'ready'; url: string; blob: Blob }
   | { phase: 'error'; message: string; canSkip: boolean }
 
 type Capture = {
   stream?: MediaStream
   recorder?: MediaRecorder
+  recordTimer?: number
   stopTimer?: number
 }
 
@@ -22,7 +23,7 @@ function microphoneMessage(error: unknown) {
   return 'Could not access the microphone.'
 }
 
-export function useMicrophoneRecording() {
+export function useMicrophoneRecording(maxDurationMs?: number) {
   const [state, setState] = useState<Recording>({ phase: 'idle' })
   const capture = useRef<Capture | null>(null)
   const objectUrl = useRef<string | null>(null)
@@ -31,6 +32,7 @@ export function useMicrophoneRecording() {
     const current = capture.current
     capture.current = null
     if (!current) return
+    window.clearTimeout(current.recordTimer)
     window.clearTimeout(current.stopTimer)
     if (current.recorder) {
       const { recorder } = current
@@ -103,11 +105,13 @@ export function useMicrophoneRecording() {
           return
         }
         const type = chunks.find(chunk => chunk.type)?.type || recorder.mimeType
-        const url = URL.createObjectURL(new Blob(chunks, { type }))
+        const blob = new Blob(chunks, { type })
+        const url = URL.createObjectURL(blob)
         objectUrl.current = url
-        setState({ phase: 'ready', url })
+        setState({ phase: 'ready', url, blob })
       }
       recorder.start()
+      if (maxDurationMs) current.recordTimer = window.setTimeout(stop, maxDurationMs)
       setState({ phase: 'recording' })
     } catch {
       fail('This browser could not start recording with the microphone.', true)

@@ -6,15 +6,8 @@ export const deliveryConversation = {
     english: 'Hi! I’m at entrance B. Can you come down?',
   },
   hint: { finnish: 'tulen alas', english: 'I’ll come downstairs' },
+  speaker: 'Courier',
   meetingPoint: { entrance: 'B', label: 'Entrance B', finnish: 'B-ovella' },
   maxLearnerTurns: 5,
   maxMessageLength: 120,
 } as const
-
-export type ConversationTurn = { role: 'learner' | 'courier'; text: string }
-export type ConversationReply = { reply: string; objectiveStatus: 'in_progress' | 'completed' }
-
-export function isConversationText(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= deliveryConversation.maxMessageLength
-    && Boolean(value.trim()) && !/[\p{Cc}\p{Cs}]/u.test(value)
-}

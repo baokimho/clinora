@@ -3,7 +3,7 @@ import type { AudioClip } from '../../content/scenario.types'
 
 type Status = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
 
-export function useLessonAudio(onSettled?: (clip: AudioClip) => void) {
+export function useLessonAudio(onSettled?: (clip: AudioClip, outcome: 'ended' | 'error') => void) {
   const current = useRef<{ element: HTMLAudioElement; clip: AudioClip } | null>(null)
   const playRequest = useRef(0)
   const [status, setStatus] = useState<Status>('idle')
@@ -34,7 +34,7 @@ export function useLessonAudio(onSettled?: (clip: AudioClip) => void) {
   function finish(audio: HTMLAudioElement, nextStatus: 'ended' | 'error') {
     if (current.current?.element !== audio) return
     setStatus(nextStatus)
-    onSettled?.(current.current.clip)
+    onSettled?.(current.current.clip, nextStatus)
   }
 
   function replay(clip: AudioClip) {

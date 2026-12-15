@@ -8,8 +8,9 @@ const opening = 'Moi! Mä oon B-ovella. Pääsetkö alas?'
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
-const input = (page: Page) => page.getByRole('textbox', { name: 'Your reply' })
+const input = (page: Page) => page.getByRole('textbox', { name: /^(Your reply|Review your transcript)$/ })
 const log = (page: Page) => page.getByRole('log', { name: 'Conversation transcript' })
+const composer = (page: Page) => page.getByRole('group', { name: 'Reply composer' })
 
 async function send(page: Page, message: string) {
   await input(page).fill(message)
@@ -21,14 +22,18 @@ async function openGuided(page: Page) {
   await link(page, 'Deliveries').click()
   await link(page, 'A1 · Beginner').click()
   await link(page, 'Pick up a delivery').click()
-  await button(page, 'Check your recall').click()
-  await page.getByRole('radio', { name: 'At entrance B' }).check()
-  await button(page, 'Check answer').click()
-  await button(page, 'Continue to the call').click()
+}
+
+async function record(page: Page, label = 'Record') {
+  await button(page, label).click()
+  await expect(button(page, 'Stop')).toBeEnabled()
+  await page.waitForTimeout(450)
+  await button(page, 'Stop').click()
+  await expect(composer(page).getByRole('button', { name: 'Play recording', exact: true })).toBeVisible()
 }
 
 for (const account of [false, true]) {
-  test(`guided delivery reaches the recap and saves once (${account ? 'account desktop' : 'guest mobile'})`, async ({ page, baseURL }) => {
+  test(`voice inbox handles two audio turns and saves once (${account ? 'account desktop' : 'guest mobile'})`, async ({ page, baseURL }) => {
     test.skip(process.env.CONVERSATION_E2E !== '1', 'Requires the same-origin API started with the OpenAI test fixture.')
     test.setTimeout(90_000)
     const width = account ? 1200 : 360
@@ -41,47 +46,69 @@ for (const account of [false, true]) {
       expect(registration.status()).toBe(201)
     }
     await openGuided(page)
-    await expect(log(page).locator('[lang=fi]')).toHaveText(opening)
-    await expect(log(page).getByText('Hi! I’m at entrance B. Can you come down?')).toBeVisible()
-    await log(page).getByRole('button', { name: 'Play message' }).click()
-    await expect(heading(page, 'Listen to the model')).toBeVisible()
-    await log(page).getByRole('button', { name: 'Replay' }).click()
-    await button(page, 'Play model').click()
-    for (const label of ['Record', 'Record again']) {
-      await button(page, label).click()
-      await expect(button(page, 'Stop')).toBeEnabled()
-      await page.waitForTimeout(450)
-      await button(page, 'Stop').click()
-      await expect(button(page, 'Play recording')).toBeVisible()
-      await expect(button(page, 'Continue to reply')).toBeDisabled()
-      await button(page, 'Play recording').click()
-      await expect(button(page, 'Continue to reply')).toBeEnabled()
-    }
-    await expect(page.getByText('Pronunciation assessment is unavailable.', { exact: false })).toBeVisible()
-    await button(page, 'Continue to reply').click()
-    await expect(input(page)).toBeFocused()
-    if (!account) await page.setViewportSize({ width, height: 380 })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const messages = log(page).getByRole('listitem')
+    const openingCard = messages.nth(0)
+    const model = messages.nth(1)
+    await expect(messages).toHaveCount(1)
+    await expect(openingCard.locator('[lang=fi]')).toHaveText(opening)
+    await expect(openingCard.getByText('Hi! I’m at entrance B. Can you come down?')).toBeVisible()
+    await expect(heading(page, 'Model reply')).toHaveCount(0)
+    await openingCard.getByRole('button', { name: 'Play message' }).click()
+    await expect(model.getByRole('heading', { name: 'Model reply' })).toBeVisible()
+    expect((await model.boundingBox())!.x).toBeGreaterThan((await openingCard.boundingBox())!.x)
+    await model.getByRole('button', { name: 'Play model' }).click()
     await button(page, 'Get a hint').click()
-    await expect(page.getByText('tulen alas', { exact: true })).toBeVisible()
+    await expect(log(page).getByText('tulen alas', { exact: true })).toBeVisible()
+    await button(page, 'Hide hint').click()
+    await record(page)
+    await composer(page).getByRole('button', { name: 'Play recording', exact: true }).click()
+    await record(page, 'Record again')
+    await page.route('**/api/conversation/transcribe', route => route.fulfill({
+      status: 503, json: { error: 'Transcription is temporarily unavailable.' },
+    }), { times: 1 })
+    await button(page, 'Transcribe recording').click()
+    await expect(page.getByRole('alert')).toContainText('Transcription is temporarily unavailable')
+    await expect(input(page)).toBeEditable()
+    await button(page, 'Retry transcription').click()
+    await expect(input(page)).toHaveValue('Anteeksi, A vai B ovella?')
 
     const question = 'Anteeksi, A- vai B-ovella?'
     await page.route('**/api/conversation', route => route.fulfill({ status: 503, json: { error: 'Try again.' } }), { times: 1 })
     await input(page).fill(question)
+    if (!account) await page.setViewportSize({ width, height: 380 })
     await button(page, 'Send').scrollIntoViewIfNeeded()
     await expect(button(page, 'Send')).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     await button(page, 'Send').click()
     await expect(page.getByRole('alert')).toContainText('Try again')
-    await expect(log(page).getByText(question, { exact: true })).toHaveCount(1)
+    const learner = messages.nth(2)
+    await expect(learner.getByText(question, { exact: true })).toBeVisible()
+    await expect(learner.getByRole('button', { name: 'Compare with the model' })).toBeVisible()
+    await learner.getByRole('button', { name: 'Play recording' }).click()
+    await expect(learner.getByRole('button', { name: /^(Pause|Replay)$/ })).toBeVisible()
     const retry = page.waitForRequest(request => request.url().endsWith('/api/conversation'))
-    await button(page, 'Retry').click()
+    await learner.getByRole('button', { name: 'Retry', exact: true }).click()
     expect((await retry).postDataJSON()).toEqual({
-      activityId: 'delivery-conversation', turns: [{ role: 'learner', text: question }],
+      activityId: 'delivery-conversation', turns: [{ role: 'learner', text: question }], voice: true,
     })
-    await expect(log(page).getByText('Oon B-ovella.', { exact: true })).toBeVisible()
+    const reply = messages.nth(3)
+    await expect(reply.getByText('Oon B-ovella.', { exact: true })).toBeVisible()
+    await expect(reply.getByText('Demo voice · AI-generated', { exact: true })).toBeVisible()
+    await expect(log(page).getByText(question, { exact: true })).toHaveCount(1)
+    expect((await learner.boundingBox())!.x).toBeGreaterThan((await reply.boundingBox())!.x)
+    await reply.getByRole('button', { name: 'Play message' }).click()
+    await expect(reply.getByRole('button', { name: /^(Pause|Replay)$/ })).toBeVisible()
+
+    await log(page).evaluate(async element => {
+      element.scrollTop = 0
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
     await send(page, 'Tavataan A-ovella')
     await expect(log(page).getByText('Oon B-ovella. Pääsetkö tänne?', { exact: true })).toBeVisible()
+    expect(await log(page).evaluate(element => element.scrollTop)).toBe(0)
     await expect(heading(page, 'You agreed to meet')).toHaveCount(0)
+    await openingCard.getByRole('button', { name: 'Play message' }).click()
+    await expect(openingCard.getByRole('button', { name: /^(Pause|Replay)$/ })).toBeVisible()
     await send(page, 'En pääse alas nyt')
     await expect(log(page).getByText('Ei haittaa. Mä odotan B-ovella.', { exact: true })).toBeVisible()
     await expect(heading(page, 'You agreed to meet')).toHaveCount(0)
@@ -90,10 +117,18 @@ for (const account of [false, true]) {
     } else {
       expect(await page.evaluate(() => localStorage.getItem('sano-vaan:completed:delivery-practice'))).toBeNull()
     }
+    await record(page)
+    await button(page, 'Transcribe recording').click()
+    await expect(input(page)).toHaveValue('Anteeksi, A vai B ovella?')
+    await log(page).evaluate(async element => {
+      element.scrollTop = element.scrollHeight
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
     await send(page, 'Joo, mä tuun alas')
     await expect(heading(page, 'You agreed to meet')).toBeFocused()
-    await expect(page.getByText('Entrance B', { exact: true })).toBeVisible()
-    await expect(page.getByText(/Speaking practice self-reviewed/)).toBeVisible()
+    await expect(messages.last().getByText('Entrance B', { exact: true })).toBeVisible()
+    await expect(messages.nth(8).getByRole('button', { name: 'Play recording' })).toBeVisible()
+    await expect(messages.nth(9).getByRole('button', { name: 'Play message' })).toBeVisible()
     if (account) {
       await expect(page.getByRole('alert')).toContainText('Could not save completion')
       await button(page, 'Retry save').click()
@@ -119,21 +154,17 @@ test('guided delivery continues after microphone denial and can restart after re
   })
   await openGuided(page)
   await page.reload()
-  await expect(heading(page, 'Learn the phrases')).toBeVisible()
-  await button(page, 'Check your recall').click()
-  await page.getByRole('radio', { name: 'At entrance B' }).check()
-  await button(page, 'Check answer').click()
-  await button(page, 'Continue to the call').click()
+  await expect(log(page).getByText(opening, { exact: true })).toBeVisible()
   await button(page, 'Read and continue').click()
   await button(page, 'Record').click()
   await expect(page.getByRole('alert')).toContainText('Microphone access was denied')
-  await button(page, 'Continue without recording').click()
-  await expect(input(page)).toBeFocused()
+  await expect(input(page)).toBeEditable()
   await page.route('**/api/conversation', route => route.fulfill({ json: {
     reply: 'Hyvä, nähdään B-ovella!', objectiveStatus: 'completed',
   } }))
   await send(page, 'Joo, tulen alas.')
-  await expect(page.getByText(/Speaking practice skipped/)).toBeVisible()
+  await expect(log(page).getByText('Audio unavailable', { exact: true })).toBeVisible()
+  await expect(log(page).getByRole('heading', { name: 'You agreed to meet' })).toBeVisible()
   await link(page, 'Back to conversations').click()
   await expect(link(page, 'Pick up a delivery')).toBeFocused()
 })

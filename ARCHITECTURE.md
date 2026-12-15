@@ -9,10 +9,10 @@ The beta uses one conversation catalogue. Topics contain levels, and each level 
 | Component | Responsibility today |
 | --- | --- |
 | [App](src/app/App.tsx) | Owns the shell, hash routes, entry and return focus, and integration with auth and progress. The root opens Conversation practice. |
-| [LessonRoom](src/app/LessonRoom.tsx) | Resolves the selected activity and shows its goal and exit. GuidedPractice runs recall preparation followed by the conversation within the same room. |
+| [LessonRoom](src/app/LessonRoom.tsx) | Resolves the selected activity, shows its goal and exit, and renders guided delivery directly as a voice inbox. |
 | [Lesson catalogue](src/content/lesson-catalogue.ts) | Lists routes and summaries by stable ID and resolves the matching typed activity. The frontend and backend share the [lesson revision map](backend/src/lesson-revisions.json). |
 | [Delivery topic](src/content/delivery-topic.ts) and [call scenarios](src/content/scenarios/) | Define demo content and media references. The [shared delivery conversation record](backend/src/delivery-conversation.ts) supplies the goal, opener, hint, and meeting point to both builds. |
-| [Lesson activities](src/features/lesson/) | Own recall, spoken self-review, and typed dialogue. The guided delivery record describes its recorded opening, model replies by courier turn, and the API scenario. The inbox uses its scripted session rules for the call demos. |
+| [Lesson activities](src/features/lesson/) | Own recall, spoken self-review, and dialogue. ConversationLesson receives the character, opener, hint, recap, and limits from its activity. Adding opening and model clips enables its voice inbox. The scripted calls continue to use their own session rules. |
 | [Auth](src/app/useAuth.ts) and [progress](src/app/useProgress.ts) | Restore account state, select guest or signed-in progress, and handle recoverable saves. |
 | [Shell styles](src/app/shell.css) and [theme](src/app/theme.css) | Provide responsive layout, typography, focus treatments, and light and dark tokens. |
 
@@ -22,15 +22,15 @@ Each demo has a typed record for its own content. The scripted delivery call `de
 
 ### Audio, recording, and chat
 
-The inbox and guided conversation share `VoiceMessage` and `PlaybackControls`. Show Finnish captions and English translations under the recorded message. Start playback from a learner action and keep one clip active. An audio failure leaves the text available. The inbox keeps its current answer with the voice turn. Guided delivery reuses the same player for the opening, the model, and the learner’s recording.
+The scripted calls and guided conversation share `VoiceMessage` and `PlaybackControls`. Guided delivery uses one player for the opening, model, learner recordings and character voice replies. Voice replies carry Finnish captions, and authored lines include English translations. Only follow the newest message when the learner is near the end of the thread.
 
-The browser recording hook requests microphone access, collects a playable clip, and releases the stream and object URL on retry or exit. The recording stays local. An authored model can be attached to the opening or a later turn. If recording is unavailable, let the learner continue to the typed reply.
+The browser recording hook collects a playable blob and releases the stream. A learner action uploads the recording to the same-origin `POST /api/conversation/transcribe` endpoint for Finnish transcription. The composer holds the editable result before send. Submitted clips have inbox-owned object URLs so later recordings leave earlier messages playable. Starting over or leaving the room aborts requests and releases the attempt’s clips.
 
-Guided delivery posts typed turns to the existing same-origin `POST /api/conversation` using the delivery conversation scenario ID. The server validates, bounds, and rate-limits the text and passes it with the scenario context to the model. The UI displays the returned Finnish text and objective status, and retries failed turns without losing the learner’s message. There is no speech assessment in this flow. The current API scenario serves delivery. Maintenance and apartment viewing use scripted turns.
+Guided delivery posts reviewed text with the turn history and requests voice through the same-origin `POST /api/conversation` endpoint. The server validates the history and derives the objective status using the delivery scenario. Voice generation reads the validated character reply, and audio is returned when its transcript matches the reply. A voice failure still returns the text and objective status. Retry reuses the pending learner turn. Maintenance and apartment viewing currently use authored scripted turns.
 
 ## Next design — Topics, lessons, and activities
 
-A topic can contain multiple lessons of increasing difficulty. A lesson defines a communication goal and links to the activities that serve that goal. A short reply may use listening and speaking, while a rescheduling lesson may use preparation and several conversational turns. Guided delivery exercises optional preparation and a spoken practice step before the typed reply. A future multi-turn lesson and next-day review will test where the structure needs to grow.
+A topic can contain multiple lessons of increasing difficulty. A lesson defines a communication goal and links to the activities that serve that goal. A short reply may use listening and speaking, while a rescheduling lesson may need several turns and an updated agreement. Reuse the inbox with a new activity record and add its scenario and objective rules to the API when it needs live replies.
 
 - **Shared catalogue.** Build on the existing catalogue and revision map. Supply stable IDs, published revisions, goals, metadata such as title and difficulty, and activity links. Keep demo content in typed records so its phrases, assets, and rules remain visible and testable.
 - **App and LessonRoom.** App continues to own the shell, routes, and progress integration. LessonRoom owns the guided sequence and activity selection, using the lesson definition to decide what comes next and showing the goal, exit, and relevant progress.
@@ -43,7 +43,7 @@ Reuse the current shell, room, callbacks, and persistence before adding abstract
 
 | Record | Meaning and storage |
 | --- | --- |
-| Completion | A durable record that a registered conversation or earlier exercise met its own completion rule. Guided delivery saves `delivery-practice` when the typed API confirms the objective. Earlier delivery activity completions keep their IDs and appear in Progress. The beta stores one completion per ID per guest browser or account. Account records preserve the first completion timestamp and revision. |
+| Completion | A durable record that a registered conversation or earlier exercise met its own completion rule. Guided delivery saves `delivery-practice` when the API confirms the objective from the submitted text. Earlier delivery activity completions keep their IDs and appear in Progress. The beta stores one completion per ID per guest browser or account. Account records preserve the first completion timestamp and revision. |
 | Practice attempt | One run of an activity, with transient choices, recording, or dialogue as applicable. Attempts currently reset when the activity is left and started again. If later saved, associate them separately with the revision practised. |
 | Next-day review result | A proposed self-report such as **Remembered** or **Needed a hint**, tied to the lesson reviewed. The pilot must verify how guests and accounts save and restore review work across visits. Keep that decision separate from completion and practice-attempt storage. |
 

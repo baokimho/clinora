@@ -11,11 +11,12 @@ Please review the lines below for natural spoken Finnish at A1–A2 level. Check
 | Vocabulary, hint and recap | **tulen alas** | I’ll come downstairs | Pending |
 | Vocabulary example for *ovi* | Mä oon A-ovella. | I’m at entrance A. | Pending |
 | Courier opening and Vocabulary example for *B-ovella* | Moi! Mä oon B-ovella. Pääsetkö alas? | Hi! I’m at entrance B. Can you come down? | Pending |
+| Inbox model reply | Joo, tulen alas. | Yes, I’ll come downstairs. | Pending |
 | Listen & Speak model | Anteeksi, A- vai B-ovella? | Sorry, are you at entrance A or B? | Pending |
 
 ## Live Conversation samples to review
 
-Live model run pending. Add the exact reply, returned objective status and response time after each case. Review the naturalness and level of each reply, the location it gives, and whether the conversation stops at the right time.
+Live model run pending. Add the exact reply, returned objective status and response time after each case. In the recorded cases, review the recognition against the actual learner recording and check that generated courier audio matches its caption. Review the naturalness and level of each reply, the location it gives, and whether the conversation stops at the right time.
 
 | Learner message | Expected outcome | Live reply | Returned status | Response time |
 | --- | --- | --- | --- | --- |
@@ -31,7 +32,8 @@ Live model run pending. Add the exact reply, returned objective status and respo
 | Mä oon A-ovella. | `example-entrance-a.wav` | Demo voice | Pending |
 | Moi! Mä oon B-ovella. Pääsetkö alas? | `opening.wav` | Demo voice | Pending |
 | Anteeksi, A- vai B-ovella? | `model-entrance-question.wav` | Demo voice | Pending |
+| Joo, tulen alas. | `model-coming-down.wav` | Demo voice | Pending |
 | tulen alas | — | Missing, text only | Pending recording |
 | B-ovella, kadun puolella. (Scripted call) | `reply.wav` | Demo voice | Pending if used in pilot |
 
-Vocabulary plays full-sentence examples for *ovi* and *B-ovella*. The Conversation itself uses text.
+Vocabulary plays full-sentence examples for *ovi* and *B-ovella*. The inbox uses the authored opening and model clips and adds generated audio to live courier replies.

@@ -7,7 +7,7 @@ Sano Vaan helps people new to Finland practise communicating in everyday situati
 | Milestone | Deliverable | What to learn |
 | --- | --- | --- |
 | Implemented · Web beta foundation | Shared shell and Lesson Room, scripted calls, guest and account progress, password recovery, and a local same-origin release. | Can learners find a demo, keep progress, and recover account access? |
-| Implemented · Conversation practice | Topic, level, and conversation catalogue. Guided **Pick up a delivery** combines recall, a recorded courier message, a spoken model, local recording, and a typed conversation. The three scripted calls remain available as demos. | Can people find a conversation and reach its goal in one lesson? |
+| Implemented · Conversation practice | Topic, level, and conversation catalogue. Guided **Pick up a delivery** opens a voice inbox with playback, Finnish transcription, editable replies and an in-thread recap. The three scripted calls provide separate demos. | Can people follow the exchange, answer, and reach the communication goal? |
 | Next · Delivery pilot and next-day recall | Test the guided call on real phones. Prototype next-day recall from the meaning alone, followed by a model for comparison. | Can learners reply to *Pääsetkö alas?* and remember their reply the following day? |
 | Follow-up · Multi-turn lesson | Try a maintenance rescheduling lesson in which a changed plan requires a follow-up and a new agreement. Reuse the activity contracts where they fit. | Can the structure support several turns, branches, and valid outcomes while keeping changes chiefly in lesson data? |
 | Later · Pronunciation assessment trial | Compare word-level feedback for short Finnish phrases with recordings reviewed by a native speaker. | Does the feedback identify useful corrections for the pilot audience? |
@@ -26,8 +26,8 @@ These checks covered the prior three-mode layout and its original activity IDs.
 ## Conversation practice checklist
 
 - [x] Merge Home, Library, and the skill entry pages into one topic, level, and conversation catalogue.
-- [x] Run guided delivery in one room with replay, Finnish captions, English translations, local recording, comparison, and typed courier replies with retry.
-- [x] Save guided delivery when the typed objective is met. Preserve previous activity and scripted-call completions.
+- [x] Open guided delivery in the voice inbox with replay, an in-thread model, Finnish transcription, and typed fallback. Keep the learner bubble on retry.
+- [x] Save guided delivery after the API confirms the objective. Preserve previous activity and scripted-call completions.
 - [x] Verify catalogue navigation, reload, playback, microphone denial, re-recording, chat retry, and guest and account progress in Edge desktop and simulated phone viewports with the local fixture.
 - [ ] Verify a Finnish audio assessment approach before presenting pronunciation feedback.
 - [ ] Test a longer multi-turn situation and next-day recall with learners.
@@ -35,7 +35,7 @@ These checks covered the prior three-mode layout and its original activity IDs.
 ## Pending beta pilot checks
 
 - [ ] Configure an authorized HTTPS staging host, SMTP sender, and support contact.
-- [ ] Run the four cases with a live model and log the replies, objective statuses, and response times. `OPENAI_API_KEY` and `OPENAI_MODEL` were unset during the recorded local check.
+- [ ] Run the four cases with a live model and log the replies, objective statuses and response times. Include two recorded replies, transcript corrections, and playback of the Finnish courier audio.
 - [ ] On iPhone Safari and Android Chrome over authorized HTTPS, verify the guest route, microphone decisions, phone keyboard, and progress after reload. No approved staging URL or accessible phone was available during the local check.
 - [ ] Complete [Finnish review and recording sign-off](PILOT-REVIEW.md). The delivery clips and the new `Joo, tulen alas.` reply model are demos and need native recordings.
 - [ ] Confirm that a first-time guest on a real phone can reach the **Entrance B** recap and see the guided conversation marked complete after reloading Progress. Observe A1–A2 learners and note where they hesitate, use hints, or need help.

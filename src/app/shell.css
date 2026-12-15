@@ -161,6 +161,54 @@
   cursor: default;
 }
 
+.shell-main.shell-room:has(.voice-inbox) { width: min(calc(100% - 2 * var(--gutter)), 38rem); }
+.lesson-room > .voice-inbox {
+  gap: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.voice-inbox .chat-transcript {
+  min-height: min(36dvh, 16rem);
+  max-height: min(52dvh, 28rem);
+  padding: .875rem;
+  border: 0;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--canvas);
+}
+.voice-inbox .voice-turn, .voice-inbox .learner-message {
+  width: fit-content;
+  max-width: 88%;
+}
+.voice-inbox .voice-turn {
+  justify-self: start;
+  border-radius: .375rem 1rem 1rem 1rem;
+}
+.voice-inbox .learner-message {
+  display: grid;
+  gap: .375rem;
+  border-radius: 1rem .375rem 1rem 1rem;
+  background: var(--tint);
+}
+.voice-inbox .inbox-model { background: var(--surface); }
+.voice-inbox .inbox-recap { padding-top: .25rem; }
+.voice-inbox .inbox-restart { margin-inline: .875rem; }
+.voice-inbox > .feedback { margin: .75rem .875rem 0; }
+.recording-comparison, .recording-preview {
+  padding-top: .375rem;
+  border-top: 1px solid var(--hairline);
+}
+.reply-error, .voice-composer, .recording-preview { display: grid; gap: .375rem; }
+.reply-error button, .voice-composer > button { justify-self: start; }
+.voice-composer {
+  padding: .5rem .875rem .375rem;
+  border-top: 1px solid var(--hairline);
+}
+.voice-composer .chat-composer > div { grid-template-columns: auto minmax(0, 1fr) auto; }
+.recording-actions { display: flex; flex-wrap: wrap; gap: .375rem .625rem; }
+.voice-composer .primary { min-height: 44px; }
+.voice-composer button:disabled { cursor: default; }
+
 .account { position: relative; min-width: 0; width: 100%; }
 
 .account-trigger {

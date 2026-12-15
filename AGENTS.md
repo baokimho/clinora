@@ -4,8 +4,8 @@ Sano Vaan helps people who are new to Finland practise communicating in everyday
 
 ## Current milestone
 
-- Take scope from [ROADMAP.md](ROADMAP.md). Use **Conversation practice** as the main learning entry. Guide learners from a topic to a level and a conversation, then keep preparation, playback, recording, and the reply within the lesson.
-- Use delivery, maintenance rescheduling, and apartment viewing as demo content. Delivery exercises the guided flow and the typed API. The scripted calls verify shared playback, transcripts, branches, and progress.
+- Take scope from [ROADMAP.md](ROADMAP.md). Use **Conversation practice** as the main learning entry. Guide learners from a topic to a level and a conversation. In guided delivery, open the voice inbox with the first courier message and keep support, replies and the result in that thread.
+- Use delivery, maintenance rescheduling, and apartment viewing as demo content. Delivery exercises Finnish transcription, playback and editable replies through the API. The scripted calls verify shared playback, transcripts, branches, and progress.
 - Keep saved progress and existing shared URLs valid. Add lessons in the catalogue and reuse activity contracts where they fit.
 
 ## Implementation
@@ -16,6 +16,7 @@ Sano Vaan helps people who are new to Finland practise communicating in everyday
 - Use the existing same-origin Express API and stateful session for private account data. Keep service credentials on the backend.
 - Use English for the interface and translations, and Finnish for vocabulary, dialogue, and model phrases. Set the language of Finnish text with `lang="fi"`.
 - Start audio from a learner action. Keep one clip active at a time and offer replay, pause, and a text path when playback fails.
+- Upload a recording when the learner chooses to transcribe it. Keep recordings and transcripts in the active attempt, and let the learner check the transcript before sending it as a reply.
 - Use semantic controls, visible keyboard focus, and text feedback. Keep primary actions usable on narrow phones and follow the visual tokens in [design.md](design.md). Update the relevant design section when a product decision changes the flow.
 - Base pronunciation and meaning feedback on evidence the activity can assess. Keep local speaking self-review separate from a confirmed conversation outcome. Label temporary audio **Demo voice** and have a native Finnish speaker review the script and recordings before the pilot.
 

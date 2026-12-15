@@ -1,6 +1,6 @@
 import revisions from '../../backend/src/lesson-revisions.json'
 import { deliveryConversation } from '../../backend/src/delivery-conversation'
-import type { AnswerOption, AudioClip, Phrase, RecordedLine } from './scenario.types'
+import type { AnswerOption, AudioClip, Phrase } from './scenario.types'
 import { deliveryDoorB, deliveryEntranceQuestion } from './scenarios/delivery-door-b'
 
 type VocabularyActivity = {
@@ -28,13 +28,14 @@ export type ConversationActivity = {
   revision: number
   opening: Phrase
   hint: Phrase
-  meetingPoint: { label: string }
+  speaker: string
+  recap: { title: string; detail: string }
   maxLearnerTurns: number
   maxMessageLength: number
 }
 
-export type SpokenTurn = {
-  afterReplies: number
+export type ConversationVoice = {
+  openingAudio: AudioClip
   model: Phrase & { audio: AudioClip }
 }
 
@@ -44,10 +45,8 @@ export type GuidedConversationActivity = {
   revision: number
   title: string
   goal: string
-  preparation: VocabularyActivity
   conversation: ConversationActivity
-  opening: RecordedLine
-  turns: readonly SpokenTurn[]
+  voice: ConversationVoice
 }
 
 type DeliveryTopic = {
@@ -105,6 +104,7 @@ export const deliveryTopic: DeliveryTopic = {
     ...deliveryConversation,
     kind: 'conversation',
     revision: revisions[deliveryConversation.id],
+    recap: { title: 'You agreed to meet', detail: deliveryConversation.meetingPoint.label },
   },
 }
 
@@ -114,15 +114,13 @@ export const deliveryPractice: GuidedConversationActivity = {
   revision: revisions[practiceId],
   title: deliveryTopic.title,
   goal: deliveryTopic.goal,
-  preparation: deliveryTopic.vocabulary,
   conversation: deliveryTopic.conversation,
-  opening: deliveryDoorB.opening,
-  turns: [{
-    afterReplies: 0,
+  voice: {
+    openingAudio: deliveryDoorB.opening.audio,
     model: {
       finnish: 'Joo, tulen alas.',
       english: 'Yes, I’ll come downstairs.',
       audio: { path: 'audio/delivery-door-b/model-coming-down.wav', demo: true },
     },
-  }],
+  },
 }

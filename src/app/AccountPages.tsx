@@ -63,8 +63,9 @@ export function Privacy({ headingRef }: { headingRef: HeadingRef }) {
       <p>We store your account email, a password hash, and the completion date and revision of each lesson you finish while signed in.</p>
       <p>A session cookie keeps you signed in. Guest progress stays in browser storage. Signing in keeps account progress separate from guest progress.</p>
       <p>Password recovery uses a temporary link sent to your account email.</p>
-      <p>Conversation sends your typed practice messages, earlier replies and the lesson scenario to OpenAI through Sano Vaan’s server. We keep the active chat in the lesson and save lesson completion separately. Microphone recordings stay in the browser.</p>
-      <p>We send requests with response storage turned off. OpenAI may still retain chat content for abuse monitoring. Avoid sharing personal information in practice messages. <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI API data controls</a>.</p>
+      <p>When you choose Transcribe recording, Sano Vaan’s server sends that microphone recording to OpenAI to turn it into Finnish text. You can edit the transcript before sending it. Recordings played back locally stay in your browser.</p>
+      <p>When you send a reply, OpenAI processes the text, earlier messages and the lesson scenario. Sano Vaan sends the character’s reply text to OpenAI to generate its voice. Sano Vaan keeps the chat and playback clips for the active lesson and saves lesson completion separately.</p>
+      <p>OpenAI’s retention rules apply to requests and to generated audio. Avoid sharing personal information in recordings or messages. <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI API data controls</a>.</p>
       <p>For questions about your data, visit <a href="#/help">Help</a>.</p>
     </section>
   )

@@ -3,11 +3,10 @@ import type { deliveryTopic } from '../../content/delivery-topic'
 import { PlaybackControls } from './PlaybackControls'
 import { useLessonAudio } from './useLessonAudio'
 
-export function VocabularyLesson({ activity, onComplete, onStep, onNext }: {
+export function VocabularyLesson({ activity, onComplete, onStep }: {
   activity: typeof deliveryTopic.vocabulary
   onComplete?: () => void
   onStep?: (step: { current: number; total: number }) => void
-  onNext?: () => void
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [choice, setChoice] = useState('')
@@ -78,9 +77,7 @@ export function VocabularyLesson({ activity, onComplete, onStep, onNext }: {
             <h2 ref={heading} tabIndex={-1}>{correct ? 'Correct!' : 'Not quite'}</h2>
             <p><strong lang="fi">{check.phrase.finnish}</strong> means “{check.phrase.english}”.</p>
           </div>
-          {onNext
-            ? <button type="button" className="primary" onClick={onNext}>Continue to the call</button>
-            : <a className="primary app-action" href="#/lesson/delivery-listen-and-speak">Continue to Listen &amp; Speak</a>}
+          <a className="primary app-action" href="#/lesson/delivery-listen-and-speak">Continue to Listen &amp; Speak</a>
           <button type="button" className="quiet" onClick={() => { setChoice(''); goTo(1) }}>Try again</button>
         </section>
       )}

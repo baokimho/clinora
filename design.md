@@ -22,13 +22,13 @@ Topic and level pages have their own URLs. Lesson Room shows the title, goal, ex
 
 ### Guided Pick up a delivery
 
-1. Choose **Deliveries**, **A1 · Beginner**, and **Pick up a delivery**. Prepare a few phrases and check recall in the room, then continue to the call.
-2. Play the courier’s opening and read the Finnish caption and English translation beneath it. The courier asks *Pääsetkö alas?* (“Can you come down?”). Replay works from the same message. Learners can also read and continue if audio fails.
-3. Hear *Joo, tulen alas.* as a demo reply. Record, stop, play back, and compare. Learners can record again or continue to the reply. If the microphone is denied or unavailable, offer **Continue without recording**.
-4. Type a reply in the same conversation. The server replies in Finnish based on the turns so far. *Joo, tulen alas* and *Joo, mä tuun alas* can both express the intended answer in context. New server replies are text. Retain the learner’s message on failure and retry that turn.
-5. Once the typed conversation confirms that the learner is coming downstairs to meet at entrance B, show the **Entrance B** recap and link to Progress. Offer a restart after five learner messages if the goal remains open. Keep the recap visible and offer **Retry save** if saving fails.
+1. Choose **Deliveries**, **A1 · Beginner**, and **Pick up a delivery**. Open directly to the courier’s voice bubble on the left, with the Finnish caption and English translation under playback.
+2. After the opening finishes, add **Model reply** on the right with playback of *Joo, tulen alas.* **Read and continue** opens the same model for learners using the caption. **Get a hint** adds a short phrase card to the thread.
+3. At the bottom, record a reply, stop, and play it back. **Transcribe recording** sends the clip for Finnish recognition. The learner can edit the transcript, discard the clip, or type a reply. Keep typing available after a microphone or transcription error.
+4. **Send** adds the learner’s bubble on the right with the checked text and replay for a recorded reply. The first recorded reply also offers model comparison. The courier’s response arrives below it on the left with voice playback and a Finnish caption. Keep the caption visible if voice generation fails. **Retry** on a failed turn keeps the same learner bubble.
+5. Keep old messages available to scroll and replay. Follow new messages while the learner is near the bottom. When the API confirms that the learner is coming downstairs to meet at entrance B, add **Entrance B** as the last card and link to Progress. Offer a restart after the turn limit. Keep the recap visible if completion needs to be saved again.
 
-The room discloses that pronunciation assessment is unavailable and offers model-to-recording comparison. Recording and replay provide self-review on the device. The conversation result comes from the typed replies. Ask for microphone permission when recording starts, show an active recording state, and provide a clear stop action.
+Show recording status and ask for microphone access when the learner starts recording. Explain the upload before transcription. Replay and model comparison support self-review. The conversation outcome depends on the meaning of the submitted text.
 
 ### Scripted call demos
 
@@ -52,16 +52,16 @@ Start with only the English prompt **Tell the courier you’re coming downstairs
 
 ## Audio and accessibility
 
-Start playback from a learner action and keep one clip active. **Replay** restarts the current clip. **Try again** resets the attempt and stops playback. Show Finnish captions directly under recorded messages, followed by the existing English translation. When playback fails, show **Audio unavailable**, offer **Try audio again**, and keep the exercise usable through its transcript.
+Start playback from a learner action and keep one clip active. **Replay** restarts the current clip. **Start over** clears the inbox attempt and stops playback. Show Finnish captions directly under voice controls, followed by the English translation when supplied by the lesson. When a clip fails to play, show **Audio unavailable** and offer **Try audio again**. Keep the exercise usable through its transcript.
 
-Label temporary recordings and synthetic speech **Demo voice**. Have a native Finnish speaker review the wording and record the dialogue before a listening pilot. Track the delivery assets in [PILOT-REVIEW.md](PILOT-REVIEW.md).
+Label temporary recordings **Demo voice** and identify generated replies as **AI-generated**. Have a native Finnish speaker review the clips, generated replies, and transcriptions before a listening pilot. Track the delivery assets in [PILOT-REVIEW.md](PILOT-REVIEW.md).
 
 Place the product name at the top. Give each learning screen a clear primary action. Distinguish speakers by name and bubble placement. Keep the composer and Send within reach when the phone keyboard is open. Mark Finnish text with `lang="fi"`.
 
 | Area | Design |
 | --- | --- |
 | Typography | DM Sans with a system sans-serif fallback. Start body text at 16 px and allow Finnish dialogue to wrap. |
-| Layout | One column at 360–430 px. Centre the content on wider screens with a maximum width of about 480 px. Primary actions span the content area on phones. |
+| Layout | One column at 360–430 px. Centre the voice inbox at up to 38 rem on wider screens. Keep the two speakers on opposite sides of the scrollable thread and put Record and Send in the composer below. |
 | Controls | Give primary actions a touch target of at least 44 × 44 CSS px. Use semantic controls, visible keyboard focus, and written feedback for recording, chat, and review. |
 | Appearance | Use `prefers-color-scheme`. Apply the same semantic tokens to the catalogue, recording controls, chat bubbles, and results. |
 
@@ -98,5 +98,5 @@ Use a 2 px keyboard focus outline with a 2 px offset. Pair feedback foregrounds 
 - Observe whether a first-time learner on a phone can find and complete the guided lesson and formulate a reply to *Pääsetkö alas?*. Record how they use the model.
 - In a future recall pilot, observe whether the learner can say the reply from the English prompt alone or chooses **Needed a hint** after comparison.
 - Verify topic and level navigation, direct URLs, Back, refresh, and return focus from Lesson Room. The three scripted calls keep their original IDs, and existing completions remain visible.
-- Check recording, stop, playback, retry, missing audio, denied microphone permission, and chat retry. Verify guest and account completions survive reload without double-counting.
+- Send at least two recorded replies on desktop and phone viewports. Verify caption editing, replay of earlier bubbles, scroll position when reading old messages, transcription and reply retry, the microphone-denied text path, and the final recap. Verify guest and account completions survive reload without double-counting.
 - Check keyboard focus, recording controls, the composer with the keyboard open, and feedback at 360 px and 430 px in light and dark mode. See [ROADMAP.md](ROADMAP.md) for completed checks and pilot prerequisites.

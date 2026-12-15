@@ -233,7 +233,7 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     next(error)
     return
   }
-  if (error?.status === 400 || error?.status === 413) {
+  if (error?.status === 400 || error?.status === 413 || error?.status === 415) {
     res.status(error.status).json({ error: 'Invalid request body.' })
     return
   }

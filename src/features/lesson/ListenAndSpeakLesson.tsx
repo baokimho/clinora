@@ -5,12 +5,11 @@ import { PlaybackControls } from './PlaybackControls'
 import { useLessonAudio } from './useLessonAudio'
 import { useMicrophoneRecording } from './useMicrophoneRecording'
 
-export function SpeakingPractice({ model, audio, microphone, onFinish, onSkip }: {
+function SpeakingPractice({ model, audio, microphone, onFinish }: {
   model: Phrase & { audio: AudioClip }
   audio: ReturnType<typeof useLessonAudio>
   microphone: ReturnType<typeof useMicrophoneRecording>
   onFinish: () => void
-  onSkip?: () => void
 }) {
   const { state, start, stop, clear } = microphone
   const [verifiedUrl, setVerifiedUrl] = useState<string | null>(null)
@@ -44,10 +43,10 @@ export function SpeakingPractice({ model, audio, microphone, onFinish, onSkip }:
     }
   }
 
-  function proceed(next: () => void) {
+  function finish() {
     audio.stop()
     clear()
-    next()
+    onFinish()
   }
 
   return (
@@ -70,13 +69,8 @@ export function SpeakingPractice({ model, audio, microphone, onFinish, onSkip }:
           <>
             <PlaybackControls clip={{ path: url, demo: false }} audio={audio} playLabel="Play recording" />
             <p className="translation">Pronunciation assessment is unavailable. Compare your recording with the model.</p>
-            <button type="button" className="primary" disabled={!canFinish} onClick={() => proceed(onFinish)}>
-              {onSkip ? 'Continue to reply' : 'Finish'}
-            </button>
+            <button type="button" className="primary" disabled={!canFinish} onClick={finish}>Finish</button>
           </>
-        )}
-        {onSkip && !waiting && !recording && (
-          <button type="button" className="quiet" onClick={() => proceed(onSkip)}>Continue without recording</button>
         )}
       </section>
     </div>

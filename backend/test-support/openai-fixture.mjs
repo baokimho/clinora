@@ -1,8 +1,29 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
 // Preload only for local browser tests. All non-OpenAI requests use the real network.
+const replyClip = await readFile(new URL('../../public/audio/delivery-door-b/reply.wav', import.meta.url))
 const originalFetch = globalThis.fetch
 globalThis.fetch = async (resource, options) => {
+  if (resource === 'https://api.openai.com/v1/audio/transcriptions') {
+    assert.equal(options.body.get('languages[]'), 'fi')
+    const file = options.body.get('file')
+    assert.match(file.name, /^reply\.(webm|mp4|ogg)$/)
+    assert.ok(file.size > 0)
+    return Response.json({ text: 'Anteeksi, A vai B ovella?' })
+  }
+  if (resource === 'https://api.openai.com/v1/chat/completions') {
+    const payload = JSON.parse(options.body)
+    assert.equal(payload.store, false)
+    assert.deepEqual(payload.modalities, ['text', 'audio'])
+    assert.equal(payload.audio.format, 'wav')
+    return Response.json({
+      choices: [{
+        finish_reason: 'stop',
+        message: { audio: { data: replyClip.toString('base64'), transcript: payload.messages.at(-1).content } },
+      }],
+    })
+  }
   if (resource !== 'https://api.openai.com/v1/responses') return originalFetch(resource, options)
   const payload = JSON.parse(options.body)
   assert.equal(payload.store, false)

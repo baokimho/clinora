@@ -8,6 +8,7 @@ export type Line = Phrase & { speaker: string }
 export type AudioClip = {
   path: string
   demo: boolean
+  generated?: boolean
 }
 
 export type RecordedLine = Line & { audio: AudioClip }

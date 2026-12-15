@@ -28,7 +28,7 @@ export function PlaybackControls({ clip, audio, playLabel, disabled }: {
         onClick={active ? pause : status === 'paused' ? resume : () => replay(clip)}>
         {label}
       </button>
-      {clip.demo && <span className="voice-label">Demo voice</span>}
+      {clip.demo && <span className="voice-label">{clip.generated ? 'Demo voice · AI-generated' : 'Demo voice'}</span>}
       <span role="status" className={status === 'error' ? 'playback-status' : 'visually-hidden'}>
         {playbackLabels[status]}
       </span>

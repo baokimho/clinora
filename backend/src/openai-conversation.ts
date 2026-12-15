@@ -1,4 +1,4 @@
-import type { ConversationTurn } from './delivery-conversation.js'
+import type { ConversationTurn } from './conversation-contract.js'
 import { deliveryConversation } from './delivery-conversation.js'
 
 const { opening, meetingPoint, goal, maxMessageLength } = deliveryConversation
