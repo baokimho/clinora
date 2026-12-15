@@ -9,6 +9,7 @@ Sano Vaan helps people new to Finland practise communicating in everyday situati
 | Implemented · Web beta foundation | Shared shell and Lesson Room, scripted calls, guest and account progress, password recovery, and a local same-origin release. | Can learners find a demo, keep progress, and recover account access? |
 | Implemented · Conversation practice | Topic, level, and conversation catalogue. Guided **Pick up a delivery** opens a voice inbox with playback, Finnish transcription, editable replies and an in-thread recap. The three scripted calls provide separate demos. | Can people follow the exchange, answer, and reach the communication goal? |
 | Next · Delivery pilot and next-day recall | Test the guided call on real phones. Prototype next-day recall from the meaning alone, followed by a model for comparison. | Can learners reply to *Pääsetkö alas?* and remember their reply the following day? |
+| Implemented · Talk with AI | Live Finnish voice practice with one Start action, VAD and interruption, mute, and End. Browser and endpoint verification use fixtures. See [voice chat](docs/voice-chat.md). | Can A1–A2 learners sustain two connected spoken turns and pause mid-sentence without being interrupted? |
 | Follow-up · Multi-turn lesson | Try a maintenance rescheduling lesson in which a changed plan requires a follow-up and a new agreement. Reuse the activity contracts where they fit. | Can the structure support several turns, branches, and valid outcomes while keeping changes chiefly in lesson data? |
 | Later · Pronunciation assessment trial | Compare word-level feedback for short Finnish phrases with recordings reviewed by a native speaker. | Does the feedback identify useful corrections for the pilot audience? |
 | Later · First paid pack | Package useful everyday situations and test interest in a one-time purchase with a free lesson available. | Which lessons get repeat use? Are learners willing to pay for a set of situations they expect to face? |
@@ -39,6 +40,13 @@ These checks covered the prior three-mode layout and its original activity IDs.
 - [ ] On iPhone Safari and Android Chrome over authorized HTTPS, verify the guest route, microphone decisions, phone keyboard, and progress after reload. No approved staging URL or accessible phone was available during the local check.
 - [ ] Complete [Finnish review and recording sign-off](PILOT-REVIEW.md). The delivery clips and the new `Joo, tulen alas.` reply model are demos and need native recordings.
 - [ ] Confirm that a first-time guest on a real phone can reach the **Entrance B** recap and see the guided conversation marked complete after reloading Progress. Observe A1–A2 learners and note where they hesitate, use hints, or need help.
+
+## Talk with AI checklist
+
+- [x] Add the live voice route, call controls, Realtime SDP endpoint, and microphone stream disclosure.
+- [x] Verify the SDP exchange and error paths with a provider fixture. Exercise multiple turns, interruption, mute, and microphone cleanup in Edge desktop and simulated 360 px and 430 px viewports.
+- [ ] With an authorized OpenAI test key, make a live call and verify two connected Finnish replies, a pause mid-sentence, and an interruption. Review Finnish voice and A1–A2 phrasing.
+- [ ] Verify microphone permissions, playback, and microphone release on iPhone Safari and Android Chrome over authorized HTTPS.
 
 ## Next milestone scope
 

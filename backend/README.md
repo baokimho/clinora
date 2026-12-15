@@ -16,6 +16,8 @@ Vite forwards `/api` to `http://127.0.0.1:3001` in both modes. If the backend po
 
 Set `OPENAI_API_KEY` and `OPENAI_MODEL` in `backend/.env` to enable Conversation. Choose a Responses API model with Structured Outputs support. The voice inbox defaults to `gpt-transcribe` for Finnish transcription and `gpt-audio-1.5` with the `alloy` voice for spoken replies. Set `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_AUDIO_MODEL` or `OPENAI_AUDIO_VOICE` to override those defaults. Keep the key in the backend environment.
 
+**Talk with AI** uses the same backend key and a separate Realtime model. Defaults are `OPENAI_REALTIME_MODEL=gpt-realtime-2.1`, `OPENAI_REALTIME_VOICE=marin`, and `OPENAI_REALTIME_VAD=semantic_vad` with low eagerness. Set `OPENAI_REALTIME_VAD=server_vad` for an acoustic VAD fallback with a one-second silence window. Open `/#/voice` on localhost or authorized HTTPS. Express sends the SDP offer and session configuration to OpenAI. The live microphone and AI audio stream between the browser and OpenAI over WebRTC.
+
 The API forwards the recording when a learner requests transcription. It sends the scenario and reviewed chat history to the Responses API and the character’s reply text to Chat Completions for audio, both with `store: false`. Sano Vaan saves completion separately from the active chat. Provider retention for requests and generated audio follows the [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data).
 
 | Method and route | Result |
@@ -30,6 +32,7 @@ The API forwards the recording when a learner requests transcription. It sends t
 | `PUT /api/progress/:lessonId` | Returns `{ completion }` with the original timestamp and revision on retry. |
 | `POST /api/conversation` | Accepts `{ activityId, turns, voice? }` from guests and accounts. Alternating `learner` and `courier` turns carry `text`, start and end with a learner, and omit the opening. Returns `{ reply, objectiveStatus }`, with base64 WAV `audio` when voice is requested and available. Limit 5 learner turns, 120 characters per message and 4 KB per request. |
 | `POST /api/conversation/transcribe` | Accepts a raw WebM, MP4, Ogg, WAV or MP3 audio body up to 1 MiB with its audio content type. Returns `{ text }` for review in the composer. |
+| `POST /api/voice/session` | Accepts an `application/sdp` audio offer up to 32 KiB and returns an SDP answer. Guest and account callers share a limit of 10 starts per IP per five minutes. The upstream exchange times out after 12 seconds. |
 
 The user payload contains `id`, `email`, and `createdAt`. POST and PUT requests need an exact allowed `Origin`. The two conversation routes share a limit of 30 requests per IP per five minutes. Per-IP limits in one API process are 10 sign-ins, five reset-link requests, and 10 reset submissions per 15 minutes. Sessions expire after seven days. Guest progress stays browser-local. Signed-in progress uses the account’s database records.
 
@@ -51,5 +54,7 @@ Run `npm run build --prefix backend` before `npm test --prefix backend`. Use a d
 Run `npm test` for frontend regression. For live account and recovery checks, set `AUTH_E2E=1` and `AUTH_MAIL_SINK` to the test inbox’s absolute path. For the local release set `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4180`. Browser tests create sample users. Restart the local test API between API and browser suites to reset its per-process limits.
 
 For the voice inbox browser tests, set `CONVERSATION_E2E=1` and run the local release against the test database. From `backend/`, launch it with `node --import ./test-support/openai-fixture.mjs dist/server.js` and set `OPENAI_API_KEY` and `OPENAI_MODEL` to placeholder values in that test process. The preload provides deterministic transcripts and replies and serves a demo WAV for generated audio. Use the normal start command outside tests.
+
+Set `VOICE_E2E=1` with the same fixture server to run the live voice browser tests through Express. Use the default semantic VAD configuration for this fixture. Without that flag the browser suite stubs the SDP exchange. Both modes simulate the browser peer, microphone, and Realtime events. Run `node --test test/voice.test.mjs` from `backend/` after building to test the route without PostgreSQL or external requests. For a live check, use the normal start command with an authorized API key, grant mic access, and follow [voice chat acceptance checks](../docs/voice-chat.md#acceptance-checks).
 
 Security references [OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html), [OWASP password recovery](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), and [Express production security](https://expressjs.com/en/advanced/best-practice-security.html).

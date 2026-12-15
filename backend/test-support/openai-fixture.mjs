@@ -5,6 +5,16 @@ import { readFile } from 'node:fs/promises'
 const replyClip = await readFile(new URL('../../public/audio/delivery-door-b/reply.wav', import.meta.url))
 const originalFetch = globalThis.fetch
 globalThis.fetch = async (resource, options) => {
+  if (resource === 'https://api.openai.com/v1/realtime/calls') {
+    assert.equal(options.method, 'POST')
+    assert.match(options.body.get('sdp'), /^v=0\r?\n/)
+    const session = JSON.parse(options.body.get('session'))
+    assert.equal(session.type, 'realtime')
+    assert.deepEqual(session.audio.input.turn_detection, {
+      type: 'semantic_vad', eagerness: 'low', create_response: true, interrupt_response: true,
+    })
+    return new Response('v=0\r\no=- 2 1 IN IP4 127.0.0.1\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n', { status: 201 })
+  }
   if (resource === 'https://api.openai.com/v1/audio/transcriptions') {
     assert.equal(options.body.get('languages[]'), 'fi')
     const file = options.body.get('file')

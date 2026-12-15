@@ -65,7 +65,8 @@ export function Privacy({ headingRef }: { headingRef: HeadingRef }) {
       <p>Password recovery uses a temporary link sent to your account email.</p>
       <p>When you choose Transcribe recording, Sano Vaan’s server sends that microphone recording to OpenAI to turn it into Finnish text. You can edit the transcript before sending it. Recordings played back locally stay in your browser.</p>
       <p>When you send a reply, OpenAI processes the text, earlier messages and the lesson scenario. Sano Vaan sends the character’s reply text to OpenAI to generate its voice. Sano Vaan keeps the chat and playback clips for the active lesson and saves lesson completion separately.</p>
-      <p>OpenAI’s retention rules apply to requests and to generated audio. Avoid sharing personal information in recordings or messages. <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI API data controls</a>.</p>
+      <p>When you start a Talk with AI call and allow microphone access, your browser sends live microphone audio directly to OpenAI once connected. Mute pauses microphone input. Ending the call or leaving the screen stops the stream. Sano Vaan does not save the call, audio, or a transcript.</p>
+      <p>OpenAI’s retention rules apply to API data, including live calls. Avoid sharing personal information in calls, recordings, or messages. <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI API data controls</a>.</p>
       <p>For questions about your data, visit <a href="#/help">Help</a>.</p>
     </section>
   )

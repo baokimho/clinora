@@ -16,7 +16,9 @@ Sano Vaan helps people who are new to Finland practise communicating in situatio
 
 ## Navigation and progress
 
-On desktop, the left sidebar puts **Conversation practice** at the top and **Progress**, **Settings**, and the account icon below. Phones use a compact top toolbar. Sign-in and account creation are in the account menu. Privacy and Help are in Settings. The catalogue shows completion on conversation cards, and Progress keeps completed conversations and earlier delivery activity records.
+On desktop, the left sidebar puts **Conversation practice** and **Talk with AI** at the top and **Progress**, **Settings**, and the account icon below. Phones show both practice links beneath the compact top toolbar. Sign-in and account creation are in the account menu. Privacy and Help are in Settings. The catalogue shows completion on conversation cards, and Progress keeps completed conversations and earlier delivery activity records.
+
+**Talk with AI** is an open Finnish voice call. The learner starts once, can mute and unmute, and can end the call while connecting or talking. Text indicates whether the AI is listening, thinking, or speaking. See [voice chat](docs/voice-chat.md) for the flow and acceptance checks.
 
 Topic and level pages have their own URLs. Lesson Room shows the title, goal, exit, and relevant progress. Returning restores focus to the conversation card when available. Earlier shared catalogue URLs open the corresponding new catalogue. Direct URLs for prior exercises remain usable.
 

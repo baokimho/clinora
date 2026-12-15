@@ -1,0 +1,28 @@
+.voice-chat {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.voice-panel {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--hairline);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.voice-status {
+  color: var(--primary);
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.voice-actions, .voice-audio-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+}
+
+.voice-actions button, .voice-audio-notice button { min-height: 44px; }

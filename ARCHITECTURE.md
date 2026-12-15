@@ -28,6 +28,12 @@ The browser recording hook collects a playable blob and releases the stream. A l
 
 Guided delivery posts reviewed text with the turn history and requests voice through the same-origin `POST /api/conversation` endpoint. The server validates the history and derives the objective status using the delivery scenario. Voice generation reads the validated character reply, and audio is returned when its transcript matches the reply. A voice failure still returns the text and objective status. Retry reuses the pending learner turn. Maintenance and apartment viewing currently use authored scripted turns.
 
+### Live voice
+
+`#/voice` opens **Talk with AI** independently of Lesson Room. The [call hook](src/features/voice/useVoiceSession.ts) holds one active attempt, streams microphone input to a WebRTC peer, and attaches the remote track to the page’s audio element. Connection and Realtime events drive call status. Cleanup invalidates the attempt before releasing media and cancelling pending work, so late mic access or replies cannot restart a closed call.
+
+The same-origin [voice session endpoint](backend/src/voice.ts) exchanges SDP using the existing Origin guard and its own request size, IP rate, and time limits. Express supplies the model configuration and Finnish instructions. The browser streams speech directly to OpenAI. Sano Vaan stores no call audio or transcripts and writes no completion for these calls. See [voice chat](docs/voice-chat.md).
+
 ## Next design — Topics, lessons, and activities
 
 A topic can contain multiple lessons of increasing difficulty. A lesson defines a communication goal and links to the activities that serve that goal. A short reply may use listening and speaking, while a rescheduling lesson may need several turns and an updated agreement. Reuse the inbox with a new activity record and add its scenario and objective rules to the API when it needs live replies.

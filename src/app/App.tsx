@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { deliveryLessons, lessonCatalogue, practiceTopics } from '../content/lesson-catalogue'
+import { VoiceChat } from '../features/voice/VoiceChat'
 import { LessonRoom } from './LessonRoom'
 import { AuthControls } from './AuthControls'
 import { Help, Privacy, ResetPassword } from './AccountPages'
@@ -40,10 +41,11 @@ export function App() {
   const isHelp = hash === '#/help'
   const isSettings = hash === '#/settings'
   const isProgress = hash === '#/progress'
-  const catalogue = !lesson && !missingLesson && !isReset && !isPrivacy && !isHelp && !isSettings && !isProgress
+  const isVoice = hash === '#/voice'
+  const catalogue = !lesson && !missingLesson && !isReset && !isPrivacy && !isHelp && !isSettings && !isProgress && !isVoice
   const { topic, level } = practiceLocation(hash)
   const title = lesson?.title ?? (missingLesson ? 'Lesson unavailable' : isReset ? 'Reset password'
-    : isPrivacy ? 'Privacy' : isHelp ? 'Help' : isSettings ? 'Settings' : isProgress ? 'Progress'
+    : isPrivacy ? 'Privacy' : isHelp ? 'Help' : isSettings ? 'Settings' : isProgress ? 'Progress' : isVoice ? 'Talk with AI'
     : level?.title ?? topic?.title ?? 'Conversation practice')
   const savedOrigin: unknown = window.history.state?.lessonOrigin
   const origin = typeof savedOrigin === 'string' ? savedOrigin : undefined
@@ -130,6 +132,9 @@ export function App() {
                 <a href={practicePath} aria-label="Conversation practice" aria-current={catalogue ? 'page' : undefined}>
                   <NavIcon name="conversation" /><span>Conversation practice</span>
                 </a>
+                <a href="#/voice" aria-current={isVoice ? 'page' : undefined}>
+                  <NavIcon name="voice" /><span>Talk with AI</span>
+                </a>
               </nav>
               <div className="sidebar-bottom">
                 <a className="settings-link" href="#/progress" aria-label="Progress" aria-current={isProgress ? 'page' : undefined}>
@@ -164,7 +169,8 @@ export function App() {
               <p>This lesson isn’t in the current catalogue.</p>
               <a className="primary app-action" href={practicePath}>Back to topics</a>
             </section>
-          ) : isPrivacy ? <Privacy headingRef={heading} />
+          ) : isVoice ? <VoiceChat headingRef={heading} />
+            : isPrivacy ? <Privacy headingRef={heading} />
             : isHelp ? <Help headingRef={heading} />
             : isSettings ? (
               <section className="shell-page account-page" aria-labelledby="page-title">
@@ -224,9 +230,10 @@ export function App() {
   )
 }
 
-function NavIcon({ name }: { name: 'conversation' | 'progress' | 'settings' }) {
+function NavIcon({ name }: { name: 'conversation' | 'voice' | 'progress' | 'settings' }) {
   const paths = {
     conversation: 'M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z',
+    voice: 'M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6',
     progress: 'M3 3v18h18 M18 17V9 M13 17V5 M8 17v-3',
     settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 0 0-1.9.3l-.1.1h-3.2l-.1-.2a1.7 1.7 0 0 0-1.6-1l-.2.1-2.8-1.6.1-.2a1.7 1.7 0 0 0-.3-1.9l-.1-.1v-3.2l.2-.1a1.7 1.7 0 0 0 1-1.6l-.1-.2 1.6-2.8.2.1a1.7 1.7 0 0 0 1.9-.3l.1-.1h3.2l.1.2a1.7 1.7 0 0 0 1.6 1l.2-.1 2.8 1.6-.1.2a1.7 1.7 0 0 0 .3 1.9l.1.1v3.2z',
   }

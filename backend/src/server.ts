@@ -14,6 +14,7 @@ import revisions from './lesson-revisions.json' with { type: 'json' }
 import { hashPassword, normalizeEmail, validPassword } from './password.js'
 import { recoveryRoutes } from './recovery.js'
 import { conversationRoutes } from './conversation.js'
+import { voiceRoutes } from './voice.js'
 
 declare module 'express-session' {
   interface SessionData {
@@ -105,6 +106,7 @@ api.use((req, res, next) => {
   next()
 })
 api.get('/meta', (_req, res) => res.json({ supportEmail: normalizeEmail(process.env.SUPPORT_EMAIL) ?? null }))
+api.use('/voice', voiceRoutes())
 api.use(express.json({ limit: '4kb' }))
 api.use('/conversation', conversationRoutes())
 api.use(session({
