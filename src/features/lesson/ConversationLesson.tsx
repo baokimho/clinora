@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { isConversationText, type ConversationReply, type ConversationTurn } from '../../../backend/src/delivery-conversation'
-import type { ConversationActivity } from '../../content/delivery-topic'
+import type { ConversationActivity, SpokenTurn } from '../../content/delivery-topic'
+import type { RecordedLine } from '../../content/scenario.types'
+import { SpeakingPractice } from './ListenAndSpeakLesson'
+import { useLessonAudio } from './useLessonAudio'
+import { useMicrophoneRecording } from './useMicrophoneRecording'
+import { VoiceMessage } from './VoiceMessage'
 
 const replyError = 'Could not get a reply from the courier. Try again.'
 
-export function ConversationLesson({ activity, onComplete }: {
+export function ConversationLesson({ activity, onComplete, practice }: {
   activity: ConversationActivity
   onComplete: () => void
+  practice?: { opening: RecordedLine; turns: readonly SpokenTurn[] }
 }) {
   const [turns, setTurns] = useState<ConversationTurn[]>([])
   const [draft, setDraft] = useState('')
@@ -14,24 +20,40 @@ export function ConversationLesson({ activity, onComplete }: {
   const [error, setError] = useState('')
   const [hint, setHint] = useState(false)
   const [complete, setComplete] = useState(false)
+  const [heardOpening, setHeardOpening] = useState(false)
+  const [practisedAt, setPractisedAt] = useState<number | null>(null)
+  const [selfReviewed, setSelfReviewed] = useState(false)
+  const audio = useLessonAudio(clip => {
+    if (clip.path === practice?.opening.audio.path) setHeardOpening(true)
+  })
+  const microphone = useMicrophoneRecording()
+  const micBusy = ['requesting', 'recording', 'stopping'].includes(microphone.state.phase)
   const request = useRef<AbortController | null>(null)
   const transcript = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLInputElement>(null)
   const recap = useRef<HTMLHeadingElement>(null)
+  const openingTitle = useRef<HTMLHeadingElement>(null)
   const restartFocus = useRef(false)
   const limitReached = turns.length / 2 >= activity.maxLearnerTurns
+  const replyIndex = turns.length / 2
+  const speakingTurn = practisedAt !== replyIndex
+    ? practice?.turns.find(turn => turn.afterReplies === replyIndex)
+    : undefined
+  const model = replyIndex > 0 || heardOpening ? speakingTurn?.model : undefined
 
   useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => { openingTitle.current?.focus() }, [])
   useEffect(() => {
     if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
   }, [turns, pending])
   useEffect(() => {
     if (complete) recap.current?.focus()
     else if (restartFocus.current || (turns.length > 0 && !pending && document.activeElement === document.body)) {
-      composer.current?.focus()
+      const target = composer.current ?? openingTitle.current
+      target?.focus()
       restartFocus.current = false
     }
-  }, [complete, pending, turns])
+  }, [complete, pending, turns, practisedAt])
 
   async function send(text: string) {
     const message = text.trim()
@@ -84,10 +106,15 @@ export function ConversationLesson({ activity, onComplete }: {
     setError('')
     setHint(false)
     setComplete(false)
+    setHeardOpening(false)
+    setPractisedAt(null)
+    setSelfReviewed(false)
+    audio.stop()
+    microphone.clear()
   }
 
   const visibleTurns: ConversationTurn[] = [
-    { role: 'courier', text: activity.opening.finnish },
+    ...(practice ? [] : [{ role: 'courier' as const, text: activity.opening.finnish }]),
     ...turns,
     ...(pending === null ? [] : [{ role: 'learner' as const, text: pending }]),
   ]
@@ -96,6 +123,9 @@ export function ConversationLesson({ activity, onComplete }: {
     <div className="lesson">
       <div className="chat-transcript" role="log" aria-label="Conversation transcript" tabIndex={0} ref={transcript}>
         <ol className="conversation" role="list">
+          {practice && (
+            <VoiceMessage line={practice.opening} audio={audio} titleRef={openingTitle} disabled={micBusy} />
+          )}
           {visibleTurns.map(({ role, text }, index) => (
             <li key={index} className={role === 'courier' ? 'chat-courier' : 'learner-message'}>
               <p className="speaker">{role === 'courier' ? 'Courier' : 'You'}</p>
@@ -114,10 +144,30 @@ export function ConversationLesson({ activity, onComplete }: {
             <p className="finnish" lang="fi">{activity.hint.finnish}</p>
             <p className="translation">{activity.hint.english}</p>
           </div>
+          {practice && (
+            <p className="translation">{selfReviewed ? 'Speaking practice self-reviewed.' : 'Speaking practice skipped.'}
+              {' '}The conversation result is based on your typed replies.</p>
+          )}
           <a className="primary app-action" href="#/progress">View progress</a>
         </section>
       ) : limitReached ? (
         <p className="feedback correction" role="status">Practice turn limit reached. Start over to try again.</p>
+      ) : model ? (
+        <SpeakingPractice key={replyIndex} model={model} microphone={microphone} audio={audio}
+          onFinish={() => {
+            setSelfReviewed(true)
+            restartFocus.current = true
+            setPractisedAt(replyIndex)
+          }}
+          onSkip={() => {
+            restartFocus.current = true
+            setPractisedAt(replyIndex)
+          }} />
+      ) : speakingTurn ? (
+        <button type="button" className="secondary" onClick={() => {
+          audio.stop()
+          setHeardOpening(true)
+        }}>Read and continue</button>
       ) : (
         <div className="review-card">
           <button type="button" className="quiet chat-hint" aria-expanded={hint} aria-controls="conversation-hint"

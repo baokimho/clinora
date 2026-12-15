@@ -1,6 +1,6 @@
 import revisions from '../../backend/src/lesson-revisions.json'
 import { deliveryConversation } from '../../backend/src/delivery-conversation'
-import type { AnswerOption, AudioClip, Phrase } from './scenario.types'
+import type { AnswerOption, AudioClip, Phrase, RecordedLine } from './scenario.types'
 import { deliveryDoorB, deliveryEntranceQuestion } from './scenarios/delivery-door-b'
 
 type VocabularyActivity = {
@@ -22,7 +22,33 @@ export type ListenAndSpeakActivity = {
   model: Phrase & { audio: AudioClip }
 }
 
-export type ConversationActivity = typeof deliveryConversation & { kind: 'conversation'; revision: number }
+export type ConversationActivity = {
+  kind: 'conversation'
+  id: keyof typeof revisions
+  revision: number
+  opening: Phrase
+  hint: Phrase
+  meetingPoint: { label: string }
+  maxLearnerTurns: number
+  maxMessageLength: number
+}
+
+export type SpokenTurn = {
+  afterReplies: number
+  model: Phrase & { audio: AudioClip }
+}
+
+export type GuidedConversationActivity = {
+  kind: 'guided-conversation'
+  id: keyof typeof revisions
+  revision: number
+  title: string
+  goal: string
+  preparation: VocabularyActivity
+  conversation: ConversationActivity
+  opening: RecordedLine
+  turns: readonly SpokenTurn[]
+}
 
 type DeliveryTopic = {
   title: string
@@ -36,6 +62,7 @@ const entrance = deliveryDoorB.review.cue
 const doorExample = deliveryDoorB.warmup.example
 const vocabularyId = 'delivery-vocabulary'
 const listenAndSpeakId = 'delivery-listen-and-speak'
+const practiceId = 'delivery-practice'
 
 export const deliveryTopic: DeliveryTopic = {
   title: deliveryDoorB.title,
@@ -79,4 +106,23 @@ export const deliveryTopic: DeliveryTopic = {
     kind: 'conversation',
     revision: revisions[deliveryConversation.id],
   },
+}
+
+export const deliveryPractice: GuidedConversationActivity = {
+  kind: 'guided-conversation',
+  id: practiceId,
+  revision: revisions[practiceId],
+  title: deliveryTopic.title,
+  goal: deliveryTopic.goal,
+  preparation: deliveryTopic.vocabulary,
+  conversation: deliveryTopic.conversation,
+  opening: deliveryDoorB.opening,
+  turns: [{
+    afterReplies: 0,
+    model: {
+      finnish: 'Joo, tulen alas.',
+      english: 'Yes, I’ll come downstairs.',
+      audio: { path: 'audio/delivery-door-b/model-coming-down.wav', demo: true },
+    },
+  }],
 }

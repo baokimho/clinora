@@ -1,52 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import type { Phrase, RecordedLine, Scenario } from '../../content/scenario.types'
+import { useEffect, useRef, useState } from 'react'
+import type { Scenario } from '../../content/scenario.types'
 import { advanceAttempt, startAttempt } from './lesson-session'
 import { PlaybackControls } from './PlaybackControls'
 import { useLessonAudio } from './useLessonAudio'
-
-function PhraseText({ phrase, cue }: { phrase: Phrase; cue?: string }) {
-  const index = cue ? phrase.finnish.indexOf(cue) : -1
-  return (
-    <div>
-      <p className="finnish" lang="fi">
-        {cue && index >= 0 ? (
-          <>{phrase.finnish.slice(0, index)}<mark>{cue}</mark>{phrase.finnish.slice(index + cue.length)}</>
-        ) : phrase.finnish}
-      </p>
-      <p className="translation">{phrase.english}</p>
-    </div>
-  )
-}
-
-function VoiceMessage({ line, audio, titleRef, children }: {
-  line: RecordedLine
-  audio: ReturnType<typeof useLessonAudio>
-  titleRef?: Ref<HTMLHeadingElement>
-  children?: ReactNode
-}) {
-  const transcript = useRef<HTMLDetailsElement>(null)
-  const failed = audio.clip?.path === line.audio.path && audio.status === 'error'
-
-  useEffect(() => {
-    if (failed && transcript.current) transcript.current.open = true
-  }, [failed])
-
-  return (
-    <li className="voice-turn">
-      <div className="voice-message">
-        <h2 ref={titleRef} tabIndex={-1}>{line.speaker}</h2>
-        <div className="voice-actions">
-          <PlaybackControls clip={line.audio} audio={audio} playLabel="Play message" />
-          <details ref={transcript}>
-            <summary>Read transcript</summary>
-            <PhraseText phrase={line} />
-          </details>
-        </div>
-      </div>
-      {children}
-    </li>
-  )
-}
+import { PhraseText, VoiceMessage } from './VoiceMessage'
 
 export function InboxLesson({ scenario, onComplete, onStep }: {
   scenario: Scenario

@@ -1,80 +1,62 @@
-Sano Vaan Architecture
-This is the working design for a mobile-first web app. The first release uses React, TypeScript, and Vite. [design.md](design.md) defines the learner experience. [ROADMAP.md](ROADMAP.md) describes the milestones and the evidence for expanding.
-Application structure
-In the current web beta, the app shell owns Home, Library, Progress, and the lesson room. Delivery, maintenance, and apartment viewing exercise the same room and inbox activity. A new single-choice lesson supplies its goal, example, dialogue, recordings, answer options, and feedback as scenario content.
-App and lesson files
-Paths are relative to the project root.
-Path	Responsibility
-src/main.tsx	Mounts the React app.
-src/app/App.tsx	Owns hash navigation, shell destinations, entry and return focus, and account and progress notices.
-src/app/LessonRoom.tsx	Owns the lesson title, goal, exit, and optional step indicator. Resolves the lesson and passes step and completion callbacks.
-src/app/useAuth.ts and src/app/useProgress.ts	Share account state across the shell, switch progress source, and track recoverable saves.
-src/app/shell.css	Defines the app bar, responsive navigation, shell cards, and lesson room layout using theme tokens.
-src/app/theme.css	Defines shared typography, spacing, and the light and dark theme tokens from [design.md](design.md).
-src/features/lesson/InboxLesson.tsx	Renders the warm-up, conversation, inline answer card, and review from the selected scenario.
-src/features/lesson/PlaybackControls.tsx	Renders a clip’s play, pause, resume, replay, and retry action and announces its playback status.
-src/features/lesson/lesson-session.ts	Uses plain TypeScript to determine the next step, evaluate the selected option, and reset the attempt.
-src/features/lesson/useLessonAudio.ts	Owns browser playback for one clip at a time and handles play, pause, replay, and playback errors.
-src/content/scenario.types.ts	Defines the typed scenario contract shared by the lesson runtime and content records.
-src/content/lesson-catalogue.ts	Exposes typed title and goal summaries for the shell and resolves activity content by stable lesson ID.
-src/content/scenarios/	Holds the delivery, maintenance, and apartment viewing records with dialogue, translations, clip references, options, and feedback.
-public/audio/<scenario-id>/	Holds the audio clips referenced by each scenario.
+# Sano Vaan Architecture
 
+Sano Vaan is a mobile-first web app built with React, TypeScript, and Vite. [design.md](design.md) describes the learner experience. [ROADMAP.md](ROADMAP.md) sets the implementation scope.
 
-Data flow
-App uses the catalogue summaries for Home, Library, and Progress. Routes are #/home, #/library, #/progress, and #/lesson/<id>. The root opens Home. Hash routes refresh on static hosting without route rewrites. A launch records its origin in browser history so exit can return through that entry. Direct lesson URLs fall back to Library on exit.
+## Current beta
 
-LessonRoom resolves the selected ID and passes the scenario and callbacks to InboxLesson. The activity owns warm-up and call state, reports its phase, and emits completion when it reaches review. It checks the practice choice against its own key and delegates call actions to lesson-session.ts. The shared lesson revision map supplies the frontend records and the server catalogue.
+The beta uses one conversation catalogue. Topics contain levels, and each level links to one or more conversations. Guided delivery and the three scripted calls reuse the shared room, typed content, and progress paths.
 
-The browser is the runtime. The static bundle includes the activities and assets. Attempts live in memory while a room is mounted and fresh attempts start at the warm-up. Completion survives a reload in the current browser.
-Next milestone — Three learning modes
-Component	Responsibility
-Topic catalogue	Group the practical goal, reviewed phrases and audio, and stable activity IDs for Vocabulary, Listen & Speak, and Conversation.
-App shell	Show the learning tabs and a header link to Progress. Preserve direct lesson links, browser history, and focus restoration. Give existing Home and Library links a valid destination.
-Lesson Room	Resolve activities by ID. Keep vocabulary, recording, and conversation rules in the activity views. Reuse the existing step and completion callbacks.
-Listen & Speak	Start capture on a learner action. Replay the practice recording locally. Release the microphone and stop playback when leaving or restarting.
-Conversation API	Use same-origin Express. Build the courier role and goal from reviewed topic data on the server. Validate requests, bound the number and size of turns, and keep credentials on the server. Return a short reply and a constrained objective status.
-Completion	Register new IDs in the catalogue used by both the frontend and API. Reuse idempotent account completion and guest browser storage. Derive topic progress from the three activity IDs.
+| Component | Responsibility today |
+| --- | --- |
+| [App](src/app/App.tsx) | Owns the shell, hash routes, entry and return focus, and integration with auth and progress. The root opens Conversation practice. |
+| [LessonRoom](src/app/LessonRoom.tsx) | Resolves the selected activity and shows its goal and exit. GuidedPractice runs recall preparation followed by the conversation within the same room. |
+| [Lesson catalogue](src/content/lesson-catalogue.ts) | Lists routes and summaries by stable ID and resolves the matching typed activity. The frontend and backend share the [lesson revision map](backend/src/lesson-revisions.json). |
+| [Delivery topic](src/content/delivery-topic.ts) and [call scenarios](src/content/scenarios/) | Define demo content and media references. The [shared delivery conversation record](backend/src/delivery-conversation.ts) supplies the goal, opener, hint, and meeting point to both builds. |
+| [Lesson activities](src/features/lesson/) | Own recall, spoken self-review, and typed dialogue. The guided delivery record describes its recorded opening, model replies by courier turn, and the API scenario. The inbox uses its scripted session rules for the call demos. |
+| [Auth](src/app/useAuth.ts) and [progress](src/app/useProgress.ts) | Restore account state, select guest or signed-in progress, and handle recoverable saves. |
+| [Shell styles](src/app/shell.css) and [theme](src/app/theme.css) | Provide responsive layout, typography, focus treatments, and light and dark tokens. |
 
+Hash routes support direct links and reloads on static hosts. The catalogue uses `#/practice`, `#/practice/:topic`, and `#/practice/:topic/:level`. Rooms use `#/lesson/:id`. Home and Library aliases return to the catalogue, and earlier skill page aliases open Deliveries at A1. Existing lesson IDs still resolve, including direct links to the earlier delivery exercises. App records the opening location so Back and room exit can restore focus. A room entered directly exits to its catalogue level.
 
-Keep existing call IDs and saved records valid. Each new activity reports completion according to [design.md](design.md). An existing delivery-call completion counts for that call. Keep recordings and active chat history transient in the browser, and send the text turns needed for the role-play through Express. Preserve the learner's last message for retry when a chat request fails.
-Account authentication
-The Vite frontend stays at the root. The Express API, Prisma schema, and PostgreSQL migrations live in [backend/](backend/README.md). The shell uses same-origin /api/auth calls and restores account state with GET /api/auth/me. Guest access to lessons and browser-local progress work independently.
+Each demo has a typed record for its own content. The scripted delivery call `delivery-door-b` uses entrance A in its warm-up and expects entrance B in the call, including after clarification. The appointment calls use their own times and days. Prompts, audio references, number of steps, expected outcomes, and feedback follow the lesson’s data or activity rules.
 
-PostgreSQL stores normalized unique emails, Argon2id password hashes, and sessions. Authentication rotates the session ID. Protected requests enforce a fixed expiry and the current credential version. Recovery stores a token digest and expiry. Its transaction consumes the token, updates the password, and increments the credential version. Sessions issued with earlier credentials fail validation, including sessions issued by a login that races with the reset. The migration clears legacy sessions and the runtime also rejects sessions without a version.
+### Audio, recording, and chat
 
-/api/progress scopes reads and writes to the validated session account. The composite key and conflict-safe insert preserve the first timestamp and revision. Guest records stay separate. The browser discards stale responses after an account change and offers retry for failed saves or loads. Completion writes carry no attempts or scores.
+The inbox and guided conversation share `VoiceMessage` and `PlaybackControls`. Show Finnish captions and English translations under the recorded message. Start playback from a learner action and keep one clip active. An audio failure leaves the text available. The inbox keeps its current answer with the voice turn. Guided delivery reuses the same player for the opening, the model, and the learner’s recording.
 
-Exact-origin POST and PUT checks run at the API. Vite proxies /api in development and preview. Express can serve the static build with the API on one origin. PostgreSQL, TLS proxy trust, recovery mail, and support settings are described in [the backend run instructions](backend/README.md).
-Lesson content
-Field	Purpose
-id and revision	Identify the scenario and the particular published exercise. Keep the ID stable through revisions of the same scenario.
-Title, goal, and prompt	Name the lesson, state the learner’s task, and introduce the call in English.
-Dialogue and optional clarification	Hold Finnish lines, English translations, and references to their audio clips.
-Answer options and expected outcome	Give each option a stable ID and label. Evaluate the selected ID against the expected outcome.
-Warm-up	Holds the Finnish example and English translation, optional recording, highlighted phrase with its meaning, and an independent question, options, answer key, and feedback.
-Review	State the correct outcome and give the exact Finnish cue and English meaning. Explanations can apply to all options or to individual answers. A review can include a spoken Finnish note.
+The browser recording hook requests microphone access, collects a playable clip, and releases the stream and object URL on retry or exit. The recording stays local. An authored model can be attached to the opening or a later turn. If recording is unavailable, let the learner continue to the typed reply.
 
+Guided delivery posts typed turns to the existing same-origin `POST /api/conversation` using the delivery conversation scenario ID. The server validates, bounds, and rate-limits the text and passes it with the scenario context to the model. The UI displays the returned Finnish text and objective status, and retries failed turns without losing the learner’s message. There is no speech assessment in this flow. The current API scenario serves delivery. Maintenance and apartment viewing use scripted turns.
 
-For delivery-door-b, the warm-up uses the entrance A example and the call’s expected answer is entrance-b, including after the clarification reply. The appointment warm-ups use their own times and day, with text examples and recorded calls.
-Adding a scripted call scenario
-For another single-choice lesson, add a scenario record and its recordings to the catalogue. If a later task needs calendar selection, add a calendar view while keeping progression and result evaluation in the shared session logic.
+## Next design — Topics, lessons, and activities
 
-Write each script, review the Finnish and English together, then record and check the audio against the transcript. Publish the matching content and clips in the same release. Give changed clips new asset names when the expected spoken information changes. Keep earlier attempt results tied to the revision learners actually heard once progress is saved.
-Attempts and audio
-An attempt moves from start to listening, optionally to clarification, then to the answer and review. Both listening paths reach the same answer state. Requesting clarification preserves the same route to a correct result. Retrying resets the attempt and stops the previous clip. Leaving a room unmounts its activity and stops playback.
+A topic can contain multiple lessons of increasing difficulty. A lesson defines a communication goal and links to the activities that serve that goal. A short reply may use listening and speaking, while a rescheduling lesson may use preparation and several conversational turns. Guided delivery exercises optional preparation and a spoken practice step before the typed reply. A future multi-turn lesson and next-day review will test where the structure needs to grow.
 
-Start playback from a user action, keep one clip active, and keep playback errors separate from the learner's answer. A failed clip still leaves the transcript and answer available. Apply playback events only to the current clip and attempt.
+- **Shared catalogue.** Build on the existing catalogue and revision map. Supply stable IDs, published revisions, goals, metadata such as title and difficulty, and activity links. Keep demo content in typed records so its phrases, assets, and rules remain visible and testable.
+- **App and LessonRoom.** App continues to own the shell, routes, and progress integration. LessonRoom owns the guided sequence and activity selection, using the lesson definition to decide what comes next and showing the goal, exit, and relevant progress.
+- **Activity contracts.** Describe the content, state, and result each activity actually needs. A recall check can evaluate a choice, local speaking practice can record self-review, and a conversation can confirm a semantic outcome. A multi-turn lesson can define order, follow-up branches, changes of plan, and several valid outcomes. Keep specialised transitions and evaluation in the corresponding component or module.
+- **Extension test.** Adding a lesson that uses supported activity types should chiefly change lesson data, catalogue registration, and assets. Add a contract and its renderer when a real lesson needs a new interaction. Use delivery first, then a multi-turn maintenance rescheduling lesson to see where the existing mechanisms need to grow.
 
-The inbox keeps practice state separate from the call attempt. The audio hook reports which active clip finished or failed. Only a matching completion unlocks the current turn’s answer card, and replay preserves an unlock. Clarification appends the learner’s line and starts the caller’s reply from the same click. The answer card lives inside the current voice turn in document order. Conversation height follows its content and the page scrolls normally.
-Growth decisions
-When the need appears	Design direction
-Learners need to search or filter a larger catalogue	Move the lesson list into src/features/catalog/.
-Learners need attempts or scores after a reload	Record attempts separately from unique completions and associate them with scenario revisions.
-Learners need paid packs	Add entitlements to the existing backend when that milestone starts.
-Publishing content from the repository starts slowing down lessons	Add authoring and review tools around the existing scenario format. Use a validation step so expected answers and clip references resolve before publication.
-A native mobile release becomes worthwhile	Reuse the framework-independent scenario data and rules where practical. Build the native interface and audio controls for that platform.
+Reuse the current shell, room, callbacks, and persistence before adding abstractions. Preserve the meaning of each existing ID and its historical completion. A completion for the original delivery call continues to describe that call.
 
+### Completion, practice, and review
 
-Verification
-Use the next milestone acceptance criteria in [design.md](design.md) for the three learning modes. Cover recording teardown, chat retry, and transitions between activities. As lessons are added, verify that each option resolves to the expected feedback, both branches reach an answer, and every referenced audio clip matches its transcript. Exercise playback failure, restart, and keyboard controls when the shared flow changes.
+| Record | Meaning and storage |
+| --- | --- |
+| Completion | A durable record that a registered conversation or earlier exercise met its own completion rule. Guided delivery saves `delivery-practice` when the typed API confirms the objective. Earlier delivery activity completions keep their IDs and appear in Progress. The beta stores one completion per ID per guest browser or account. Account records preserve the first completion timestamp and revision. |
+| Practice attempt | One run of an activity, with transient choices, recording, or dialogue as applicable. Attempts currently reset when the activity is left and started again. If later saved, associate them separately with the revision practised. |
+| Next-day review result | A proposed self-report such as **Remembered** or **Needed a hint**, tied to the lesson reviewed. The pilot must verify how guests and accounts save and restore review work across visits. Keep that decision separate from completion and practice-attempt storage. |
+
+## Account authentication and progress
+
+The Express API, Prisma schema, and PostgreSQL migrations live in [backend/](backend/README.md). The shell restores account state through `GET /api/auth/me`. PostgreSQL stores normalized unique emails, Argon2id password hashes, and sessions. Authentication rotates session IDs. Protected requests enforce session expiry and the current credential version. Reset links use expiring digests. A transaction consumes the token and increments the credential version so earlier sessions, including racing logins, cannot be used.
+
+`/api/progress` uses the validated session account. A composite key and conflict-safe insert preserve the first timestamp and revision. Guest progress stays separate in browser storage. The shell discards stale responses after an account change and offers retry for failed loads and saves. Completion writes carry no attempt transcripts or scores.
+
+Apply exact-origin checks to POST and PUT. Vite proxies `/api` for development and preview. Express can serve the static build and API on one origin. Keep credentials on the backend and use the [backend run instructions](backend/README.md) for PostgreSQL, HTTPS proxy trust, recovery mail, and support settings.
+
+## Publishing and verification
+
+Review Finnish and English together before recording. Check each recording against its transcript and ship them in the same release. Give a changed clip a new asset name when the spoken information changes.
+
+Use the acceptance criteria in [design.md](design.md). Verify direct links and return focus, playback failure, microphone teardown, chat retry, each lesson’s reachable branches and valid outcomes, and guest and account completion after reload. When guided lessons and review are implemented, verify transitions between activities, restoration of prior completions, and the selected approach to restoring review work.

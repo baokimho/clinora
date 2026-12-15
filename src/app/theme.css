@@ -74,7 +74,7 @@ main {
 .lesson { display: grid; gap: 1rem; }
 .prompt, .translation, .voice-label, .playback-status { color: var(--text-muted); }
 
-button, summary {
+button {
   min-width: 44px;
   min-height: 44px;
   font: inherit;
@@ -113,7 +113,7 @@ button {
   color: var(--primary);
 }
 
-.quiet:hover, summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+.quiet:hover { text-decoration: underline; text-underline-offset: .2em; }
 
 .lesson-list, .conversation {
   display: grid;
@@ -199,7 +199,7 @@ mark {
   overflow-wrap: anywhere;
 }
 
-.voice-actions, .player-controls {
+.player-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -217,8 +217,6 @@ mark {
   white-space: nowrap;
 }
 
-.voice-actions details[open] { flex-basis: 100%; }
-summary { color: var(--primary); padding-block: .625rem; }
 
 .answer-card {
   border-radius: 0 0 1rem 1rem;

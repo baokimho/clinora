@@ -3,10 +3,11 @@ import type { deliveryTopic } from '../../content/delivery-topic'
 import { PlaybackControls } from './PlaybackControls'
 import { useLessonAudio } from './useLessonAudio'
 
-export function VocabularyLesson({ activity, onComplete, onStep }: {
+export function VocabularyLesson({ activity, onComplete, onStep, onNext }: {
   activity: typeof deliveryTopic.vocabulary
-  onComplete: () => void
-  onStep: (step: { current: number; total: number }) => void
+  onComplete?: () => void
+  onStep?: (step: { current: number; total: number }) => void
+  onNext?: () => void
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [choice, setChoice] = useState('')
@@ -16,7 +17,7 @@ export function VocabularyLesson({ activity, onComplete, onStep }: {
   const { check, phrases } = activity
   const correct = choice === check.expectedOptionId
 
-  useEffect(() => { onStep({ current: step, total: 3 }) }, [onStep, step])
+  useEffect(() => { onStep?.({ current: step, total: 3 }) }, [onStep, step])
   useEffect(() => { if (started.current) heading.current?.focus() }, [step])
 
   function goTo(next: 1 | 2 | 3) {
@@ -56,7 +57,7 @@ export function VocabularyLesson({ activity, onComplete, onStep }: {
           event.preventDefault()
           if (!choice) return
           goTo(3)
-          onComplete()
+          onComplete?.()
         }}>
           <h2 ref={heading} tabIndex={-1}>Check your recall</h2>
           <fieldset className="vocabulary-check">
@@ -77,7 +78,9 @@ export function VocabularyLesson({ activity, onComplete, onStep }: {
             <h2 ref={heading} tabIndex={-1}>{correct ? 'Correct!' : 'Not quite'}</h2>
             <p><strong lang="fi">{check.phrase.finnish}</strong> means “{check.phrase.english}”.</p>
           </div>
-          <a className="primary app-action" href="#/listen-and-speak">Continue to Listen &amp; Speak</a>
+          {onNext
+            ? <button type="button" className="primary" onClick={onNext}>Continue to the call</button>
+            : <a className="primary app-action" href="#/lesson/delivery-listen-and-speak">Continue to Listen &amp; Speak</a>}
           <button type="button" className="quiet" onClick={() => { setChoice(''); goTo(1) }}>Try again</button>
         </section>
       )}

@@ -1,36 +1,49 @@
-Sano Vaan Roadmap
-Sano Vaan helps people handle everyday tasks in spoken Finnish. Each topic provides the vocabulary, listening and speaking practice, and conversation needed for a practical goal.
-Milestones
-Milestone	Deliverable	What to learn
-Delivery call	One mobile web lesson with two paths through the call, entrance selection, written feedback, and a transcript fallback.	Can someone open a shared link and complete the task on a phone?
-Web beta foundation	Use the three call lessons to verify the shared room, navigation, account and guest progress, recovery, and a reproducible same-origin release.	Can learners find a lesson, restore progress in another browser, and recover account access?
-Next · One topic across three learning modes	Build Pick up a delivery with Vocabulary, Listen & Speak, and typed AI Conversation. Reuse the existing room and progress system.	Can a new learner move through the three activities on a phone and agree where to meet the courier?
-Pronunciation assessment trial	Compare word-level feedback for short Finnish phrases with recordings reviewed by a Finnish speaker.	Does the feedback identify useful corrections consistently for the pilot audience?
-First paid pack	Package the most useful situations for people new to Finland. Keep a free lesson and test interest in a one-time purchase.	Which lessons get repeat use? Are learners willing to pay for a set of situations they expect to face?
-Expand by audience	Use pilot evidence to choose the next pack. One candidate is first shifts in hospitality, with tasks such as confirming a booking or checking a shift change.	Do learners or a training partner have a recurring need for that pack?
+# Sano Vaan Roadmap
 
+Sano Vaan helps people new to Finland practise communicating in everyday situations. The first pilot focuses on A1–A2 learners who can follow some spoken Finnish and often get stuck when they need to reply.
 
-Web beta foundation checklist
-- [x] Build Home, Library, Progress, and the lesson room with static-host-compatible navigation.
-- [x] Connect the three sample lessons and persist account completion separately from guest progress.
-- [x] Add password recovery, Privacy, Help, and a local same-origin release.
+## Milestones
+
+| Milestone | Deliverable | What to learn |
+| --- | --- | --- |
+| Implemented · Web beta foundation | Shared shell and Lesson Room, scripted calls, guest and account progress, password recovery, and a local same-origin release. | Can learners find a demo, keep progress, and recover account access? |
+| Implemented · Conversation practice | Topic, level, and conversation catalogue. Guided **Pick up a delivery** combines recall, a recorded courier message, a spoken model, local recording, and a typed conversation. The three scripted calls remain available as demos. | Can people find a conversation and reach its goal in one lesson? |
+| Next · Delivery pilot and next-day recall | Test the guided call on real phones. Prototype next-day recall from the meaning alone, followed by a model for comparison. | Can learners reply to *Pääsetkö alas?* and remember their reply the following day? |
+| Follow-up · Multi-turn lesson | Try a maintenance rescheduling lesson in which a changed plan requires a follow-up and a new agreement. Reuse the activity contracts where they fit. | Can the structure support several turns, branches, and valid outcomes while keeping changes chiefly in lesson data? |
+| Later · Pronunciation assessment trial | Compare word-level feedback for short Finnish phrases with recordings reviewed by a native speaker. | Does the feedback identify useful corrections for the pilot audience? |
+| Later · First paid pack | Package useful everyday situations and test interest in a one-time purchase with a free lesson available. | Which lessons get repeat use? Are learners willing to pay for a set of situations they expect to face? |
+| Later · Expand by audience | Choose the next pack from pilot evidence. First hospitality shifts are one candidate. | Do learners or a training partner have a recurring need for the same situations? |
+
+## Earlier beta verification recorded on 2026-12-14
+
+These checks covered the prior three-mode layout and its original activity IDs.
+
+- [x] On local Edge at a simulated 360 px phone viewport, a fresh guest completed all three delivery activities, reached the **Entrance B** recap, and saw **3 of 3** after reloading Progress. The microphone and OpenAI responses were simulated.
+- [x] At 430 px with simulated microphone denial, the guest reached Conversation and saw **2 of 3** after reload. Send remained reachable at both widths with the viewport reduced to represent the phone keyboard.
+- [x] Tested the four planned Conversation inputs against the fixture. The first three stayed in progress, and the agreement completed the activity. With the backend started normally and OpenAI configuration missing, the UI showed the configuration error, kept the learner’s message, and offered retry.
+- [x] Frontend and backend builds passed. Playwright passed 30 of 30 and backend tests passed 7 of 7.
+
+## Conversation practice checklist
+
+- [x] Merge Home, Library, and the skill entry pages into one topic, level, and conversation catalogue.
+- [x] Run guided delivery in one room with replay, Finnish captions, English translations, local recording, comparison, and typed courier replies with retry.
+- [x] Save guided delivery when the typed objective is met. Preserve previous activity and scripted-call completions.
+- [x] Verify catalogue navigation, reload, playback, microphone denial, re-recording, chat retry, and guest and account progress in Edge desktop and simulated phone viewports with the local fixture.
+- [ ] Verify a Finnish audio assessment approach before presenting pronunciation feedback.
+- [ ] Test a longer multi-turn situation and next-day recall with learners.
+
+## Pending beta pilot checks
+
 - [ ] Configure an authorized HTTPS staging host, SMTP sender, and support contact.
-Next milestone checklist
-- [x] Add the three learning tabs to the shell, with a Progress link in the header.
-- [x] Build the linked delivery activities with vocabulary audio, model playback and browser recording, and a short typed courier chat.
-- [x] Record completion for each activity using the existing guest and account progress paths.
-- [ ] Have a Finnish speaker review the language, recordings, and courier scenario before the pilot.
-- [ ] Test the full topic on phones with A1–A2 learners. Observe where they hesitate, use hints, or need help.
+- [ ] Run the four cases with a live model and log the replies, objective statuses, and response times. `OPENAI_API_KEY` and `OPENAI_MODEL` were unset during the recorded local check.
+- [ ] On iPhone Safari and Android Chrome over authorized HTTPS, verify the guest route, microphone decisions, phone keyboard, and progress after reload. No approved staging URL or accessible phone was available during the local check.
+- [ ] Complete [Finnish review and recording sign-off](PILOT-REVIEW.md). The delivery clips and the new `Joo, tulen alas.` reply model are demos and need native recordings.
+- [ ] Confirm that a first-time guest on a real phone can reach the **Entrance B** recap and see the guided conversation marked complete after reloading Progress. Observe A1–A2 learners and note where they hesitate, use hints, or need help.
 
-Pilot verification — 2026-12-14
-- [x] On local Edge with a simulated 360 px phone viewport, a fresh guest completed all three activities, reached Entrance B, and still saw 3 of 3 after reloading Progress. The microphone and OpenAI responses were simulated.
-- [x] At 430 px with microphone permission denied in the simulation, the guest found Continue to Conversation, reached Entrance B, and saw 2 of 3 after reload. Send remained reachable in both simulated phone viewports with the height reduced to represent the keyboard.
-- [x] Exercise the four planned Conversation messages against the local fixture. The first three stayed in progress. The final agreement completed the lesson. With the backend started normally and no OpenAI credentials, the UI showed the configuration error and retained the learner’s message for retry.
-- [ ] Run the four cases with a live model and record exact replies, objective statuses, and response times. `OPENAI_API_KEY` and `OPENAI_MODEL` were unset in the pilot check environment.
-- [ ] Verify the full guest journey, microphone decisions, keyboard and reload on iPhone Safari and Android Chrome using authorized HTTPS staging. No approved staging URL or accessible phone was available for this check.
-- [ ] Complete [Finnish review and recording sign-off](PILOT-REVIEW.md). The existing delivery clips are demos and `tulen alas` still needs audio.
+## Next milestone scope
 
-Pilot gate. A first-time guest on a real phone can reach the Entrance B recap and see 3 of 3 after reloading Progress. Local simulation passed. Live model verification, real-phone testing on authorized HTTPS staging, and Finnish review remain open.
+1. Test the guided **Pick up a delivery** lesson in [design.md](design.md). Observe how learners use the current model. Test a partial cue such as *tulen …* before full playback as a follow-up hypothesis.
+2. Test next-day recall from **Tell the courier you’re coming downstairs**. Learners say the reply, reveal the model for comparison, and choose **Remembered** or **Needed a hint**. Verify how guest and account review work should be saved and restored.
+3. Use multi-turn maintenance rescheduling as the next extension test. Observe how learners respond to a changed time and reach a new agreement.
 
-Pilot and next decisions
-Follow up with a changed meeting point to see whether learners can reuse the phrases. Use the pilot and voluntary repeat use to decide which topic to build next. Revisit native mobile when regular use or phone-specific features justify the additional platform work.
+Use pilot results and voluntary repeat use to choose the next topic. Revisit native mobile when regular use or phone-specific needs justify the added platform work.

@@ -4,6 +4,7 @@ import { InboxLesson } from '../features/lesson/InboxLesson'
 import { VocabularyLesson } from '../features/lesson/VocabularyLesson'
 import { ListenAndSpeakLesson } from '../features/lesson/ListenAndSpeakLesson'
 import { ConversationLesson } from '../features/lesson/ConversationLesson'
+import { GuidedPractice } from '../features/lesson/GuidedPractice'
 
 export function LessonRoom({ lesson, headingRef, exit, onExit, onComplete }: {
   lesson: LessonSummary
@@ -37,6 +38,9 @@ export function LessonRoom({ lesson, headingRef, exit, onExit, onComplete }: {
       )}
       {activity?.kind === 'conversation' && (
         <ConversationLesson activity={activity} onComplete={onComplete} />
+      )}
+      {activity?.kind === 'guided-conversation' && (
+        <GuidedPractice activity={activity} onComplete={onComplete} onStep={setStep} />
       )}
     </section>
   )

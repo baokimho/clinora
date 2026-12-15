@@ -91,7 +91,7 @@ export function Help({ headingRef }: { headingRef: HeadingRef }) {
       <p>If you forgot your password, choose <strong>Forgot password?</strong> from Sign in.</p>
       {support ? <p>Email support at <a href={`mailto:${support}`}>{support}</a>.</p>
         : <p>A support email has yet to be configured for this beta.</p>}
-      <a className="quiet room-exit" href="#/library">Browse lessons</a>
+      <a className="quiet room-exit" href="#/practice">Browse conversations</a>
     </section>
   )
 }

@@ -73,6 +73,14 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+const cataloguePath = {
+  'delivery-door-b': '/#/practice/deliveries/a1',
+  'maintenance-reschedule': '/#/practice/maintenance/a2',
+  'apartment-viewing-reschedule': '/#/practice/housing/a2',
+} as const
+const catalogueTitle = (lesson: typeof lessons[number]) =>
+  lesson.id === 'delivery-door-b' ? 'Courier entrance call' : lesson.title
+
 const playedClips = (page: Page) => page.evaluate(() => {
   const clips = Object.getOwnPropertyDescriptor(window, 'playedClips')?.value as HTMLMediaElement[]
   return clips.map(clip => ({ file: new URL(clip.src).pathname, paused: clip.paused }))
@@ -81,9 +89,9 @@ const playedClips = (page: Page) => page.evaluate(() => {
 for (const lesson of lessons) {
   test(`${lesson.id} runs the shared warm-up, direct call, clarification, and review`, async ({ page }) => {
     test.setTimeout(60_000)
-    await page.goto('/#/library')
-    await expect(link(page, lesson.title)).toHaveAccessibleDescription(lesson.goal)
-    await link(page, lesson.title).click()
+    await page.goto(cataloguePath[lesson.id])
+    await expect(link(page, catalogueTitle(lesson))).toHaveAccessibleDescription(lesson.goal)
+    await link(page, catalogueTitle(lesson)).click()
     await expect(heading(page, lesson.title)).toBeFocused()
     await expect(page.getByText(lesson.goal, { exact: true })).toBeVisible()
     const learn = page.getByRole('region', { name: 'Learn' })
@@ -132,21 +140,21 @@ for (const lesson of lessons) {
     expect((await playedClips(page)).at(-1)?.file).toBe(`/audio/${lesson.id}/reply.wav`)
     await choose(page, lesson.correct).click()
     await expect(heading(page, `Correct. ${lesson.outcome}`)).toBeFocused()
-    await link(page, 'Back to lessons').click()
-    await expect(link(page, lesson.title)).toBeFocused()
+    await link(page, 'Back to conversations').click()
+    await expect(link(page, catalogueTitle(lesson))).toBeFocused()
   })
 }
 
 test('keyboard navigation reaches the inline answers after audio failure and explains a wrong viewing time', async ({ page }) => {
   const lesson = lessons[2]
   await page.route('**/apartment-viewing-reschedule/opening.wav', route => route.abort())
-  await page.goto('/#/library')
-  await link(page, lesson.title).click()
+  await page.goto(cataloguePath[lesson.id])
+  await link(page, catalogueTitle(lesson)).click()
   await choose(page, lesson.sampleCorrect).click()
   await choose(page, 'Try the call').click()
   const turn = page.locator('.voice-turn')
   await expect(turn.getByRole('status')).toHaveText('Audio unavailable')
-  await expect(turn.locator('details[open] p[lang=fi]')).toContainText(lesson.callCue)
+  await expect(turn.locator('p[lang=fi]')).toContainText(lesson.callCue)
   await expect(heading(page, lesson.question)).toBeFocused()
   for (let i = 0; i < 2; i++) await page.keyboard.press('Tab')
   await expect(choose(page, 'Thursday, 17:00')).toBeFocused()
@@ -158,8 +166,8 @@ test('keyboard navigation reaches the inline answers after audio failure and exp
 
 test('replay keeps an open answer and switching or retrying stops audio', async ({ page }) => {
   const lesson = lessons[0]
-  await page.goto('/#/library')
-  await link(page, lesson.title).click()
+  await page.goto(cataloguePath[lesson.id])
+  await link(page, catalogueTitle(lesson)).click()
   await choose(page, lesson.sampleCorrect).click()
   await choose(page, 'Try the call').click()
   await expect(choose(page, lesson.correct)).toBeVisible()
@@ -172,9 +180,12 @@ test('replay keeps an open answer and switching or retrying stops audio', async 
 
   await choose(page, 'Play example').click()
   await expect(page.getByRole('status')).toHaveText('Playing')
-  await link(page, 'Back to lessons').click()
+  await link(page, 'Back to conversations').click()
   expect((await playedClips(page)).every(clip => clip.paused)).toBe(true)
   const next = lessons[1]
+  await link(page, 'Conversation practice').click()
+  await link(page, 'Home maintenance').click()
+  await link(page, 'A2 · Elementary').click()
   await link(page, next.title).click()
   await expect(heading(page, next.title)).toBeFocused()
   await expect(choose(page, 'Try the call')).toHaveCount(0)
@@ -197,10 +208,10 @@ test('phone layouts keep warm-up content together and attach the answer to its v
       })
       await page.setViewportSize({ width, height: 680 })
       await page.emulateMedia({ colorScheme })
-      await page.goto('/#/library')
-      await expect(page.getByRole('main').getByRole('link')).toHaveCount(3)
+      await page.goto(cataloguePath[lesson.id])
+      await expect(link(page, catalogueTitle(lesson))).toBeVisible()
       await screenshot('picker')
-      await link(page, lesson.title).click()
+      await link(page, catalogueTitle(lesson)).click()
       const practice = page.getByRole('region', { name: 'Practise' })
       expect((await practice.boundingBox())!.y + (await practice.boundingBox())!.height).toBeLessThan(680)
       await screenshot('warmup')

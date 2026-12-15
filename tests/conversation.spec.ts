@@ -16,10 +16,23 @@ async function send(page: Page, message: string) {
   await input(page).press('Enter')
 }
 
+async function openGuided(page: Page) {
+  await page.goto('/')
+  await link(page, 'Deliveries').click()
+  await link(page, 'A1 · Beginner').click()
+  await link(page, 'Pick up a delivery').click()
+  await button(page, 'Check your recall').click()
+  await page.getByRole('radio', { name: 'At entrance B' }).check()
+  await button(page, 'Check answer').click()
+  await button(page, 'Continue to the call').click()
+}
+
 for (const account of [false, true]) {
-  test(`three delivery activities reach 3 of 3 and survive reload (${account ? 'account' : 'guest'})`, async ({ page, baseURL }) => {
+  test(`guided delivery reaches the recap and saves once (${account ? 'account desktop' : 'guest mobile'})`, async ({ page, baseURL }) => {
     test.skip(process.env.CONVERSATION_E2E !== '1', 'Requires the same-origin API started with the OpenAI test fixture.')
     test.setTimeout(90_000)
+    const width = account ? 1200 : 360
+    await page.setViewportSize({ width, height: 760 })
     if (account) {
       const registration = await page.request.post('/api/auth/register', {
         headers: { Origin: baseURL! },
@@ -27,30 +40,37 @@ for (const account of [false, true]) {
       })
       expect(registration.status()).toBe(201)
     }
-    await page.goto('/')
-    await link(page, 'Start vocabulary').click()
-    await button(page, 'Check your recall').click()
-    await page.getByRole('radio', { name: 'At entrance B' }).check()
-    await button(page, 'Check answer').click()
-    await link(page, 'Continue to Listen & Speak').click()
-    await link(page, 'Start listening and speaking').click()
-    await button(page, 'Record').click()
-    await expect(button(page, 'Stop')).toBeEnabled()
-    // Allow the real encoder to receive audio from the fake device.
-    await page.waitForTimeout(400)
-    await button(page, 'Stop').click()
-    await button(page, 'Play recording').click()
-    await button(page, 'Finish').click()
-    await link(page, 'Continue to Conversation').click()
-    await link(page, 'Start conversation').click()
+    await openGuided(page)
     await expect(log(page).locator('[lang=fi]')).toHaveText(opening)
+    await expect(log(page).getByText('Hi! I’m at entrance B. Can you come down?')).toBeVisible()
+    await log(page).getByRole('button', { name: 'Play message' }).click()
+    await expect(heading(page, 'Listen to the model')).toBeVisible()
+    await log(page).getByRole('button', { name: 'Replay' }).click()
+    await button(page, 'Play model').click()
+    for (const label of ['Record', 'Record again']) {
+      await button(page, label).click()
+      await expect(button(page, 'Stop')).toBeEnabled()
+      await page.waitForTimeout(450)
+      await button(page, 'Stop').click()
+      await expect(button(page, 'Play recording')).toBeVisible()
+      await expect(button(page, 'Continue to reply')).toBeDisabled()
+      await button(page, 'Play recording').click()
+      await expect(button(page, 'Continue to reply')).toBeEnabled()
+    }
+    await expect(page.getByText('Pronunciation assessment is unavailable.', { exact: false })).toBeVisible()
+    await button(page, 'Continue to reply').click()
+    await expect(input(page)).toBeFocused()
+    if (!account) await page.setViewportSize({ width, height: 380 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     await button(page, 'Get a hint').click()
     await expect(page.getByText('tulen alas', { exact: true })).toBeVisible()
-    await expect(page.getByText('I’ll come downstairs', { exact: true })).toBeVisible()
 
     const question = 'Anteeksi, A- vai B-ovella?'
-    await page.route('**/api/conversation', route => route.abort(), { times: 1 })
-    await send(page, question)
+    await page.route('**/api/conversation', route => route.fulfill({ status: 503, json: { error: 'Try again.' } }), { times: 1 })
+    await input(page).fill(question)
+    await button(page, 'Send').scrollIntoViewIfNeeded()
+    await expect(button(page, 'Send')).toBeInViewport()
+    await button(page, 'Send').click()
     await expect(page.getByRole('alert')).toContainText('Try again')
     await expect(log(page).getByText(question, { exact: true })).toHaveCount(1)
     const retry = page.waitForRequest(request => request.url().endsWith('/api/conversation'))
@@ -66,17 +86,14 @@ for (const account of [false, true]) {
     await expect(log(page).getByText('Ei haittaa. Mä odotan B-ovella.', { exact: true })).toBeVisible()
     await expect(heading(page, 'You agreed to meet')).toHaveCount(0)
     if (account) {
-      const before = await page.request.get('/api/progress')
-      expect((await before.json()).completions.map((item: { lessonId: string }) => item.lessonId))
-        .not.toContain('delivery-conversation')
-      await page.route('**/api/progress/delivery-conversation', route => route.fulfill({ status: 503 }), { times: 1 })
+      await page.route('**/api/progress/delivery-practice', route => route.fulfill({ status: 503 }), { times: 1 })
     } else {
-      expect(await page.evaluate(() => localStorage.getItem('sano-vaan:completed:delivery-conversation'))).toBeNull()
+      expect(await page.evaluate(() => localStorage.getItem('sano-vaan:completed:delivery-practice'))).toBeNull()
     }
-
     await send(page, 'Joo, mä tuun alas')
     await expect(heading(page, 'You agreed to meet')).toBeFocused()
     await expect(page.getByText('Entrance B', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Speaking practice self-reviewed/)).toBeVisible()
     if (account) {
       await expect(page.getByRole('alert')).toContainText('Could not save completion')
       await button(page, 'Retry save').click()
@@ -85,24 +102,41 @@ for (const account of [false, true]) {
     }
     await link(page, 'View progress').click()
     await page.reload()
-    await expect(page.getByText('3 of 3 activities completed')).toBeVisible()
-    await page.goto(room)
-    await expect(log(page).getByRole('listitem')).toHaveCount(1)
-    await send(page, 'Joo, tulen alas.')
-    await link(page, 'View progress').click()
-    await page.reload()
-    await expect(page.getByText('3 of 3 activities completed')).toBeVisible()
+    await expect(page.getByText('1 of 4 conversations completed')).toBeVisible()
     if (account) {
       const after = await page.request.get('/api/progress')
-      expect((await after.json()).completions.filter((item: { lessonId: string }) =>
-        item.lessonId === 'delivery-conversation')).toEqual([
-        expect.objectContaining({ lessonId: 'delivery-conversation', revision: 1 }),
+      expect((await after.json()).completions).toEqual([
+        expect.objectContaining({ lessonId: 'delivery-practice', revision: 1 }),
       ])
     }
-    await link(page, 'Library').click()
-    await expect(page.getByRole('main').getByRole('link')).toHaveCount(3)
   })
 }
+
+test('guided delivery continues after microphone denial and can restart after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 720 })
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Test denial', 'NotAllowedError') }
+  })
+  await openGuided(page)
+  await page.reload()
+  await expect(heading(page, 'Learn the phrases')).toBeVisible()
+  await button(page, 'Check your recall').click()
+  await page.getByRole('radio', { name: 'At entrance B' }).check()
+  await button(page, 'Check answer').click()
+  await button(page, 'Continue to the call').click()
+  await button(page, 'Read and continue').click()
+  await button(page, 'Record').click()
+  await expect(page.getByRole('alert')).toContainText('Microphone access was denied')
+  await button(page, 'Continue without recording').click()
+  await expect(input(page)).toBeFocused()
+  await page.route('**/api/conversation', route => route.fulfill({ json: {
+    reply: 'Hyvä, nähdään B-ovella!', objectiveStatus: 'completed',
+  } }))
+  await send(page, 'Joo, tulen alas.')
+  await expect(page.getByText(/Speaking practice skipped/)).toBeVisible()
+  await link(page, 'Back to conversations').click()
+  await expect(link(page, 'Pick up a delivery')).toBeFocused()
+})
 
 test('starting over and Back abort pending replies and ignore late results', async ({ page }) => {
   await page.addInitScript(() => {
@@ -123,8 +157,8 @@ test('starting over and Back abort pending replies and ignore late results', asy
   const resolve = (index: number) => page.evaluate(index =>
     Object.getOwnPropertyDescriptor(window, 'testLateReplies')!.value[index](), index)
 
-  await page.goto('/#/conversation')
-  await link(page, 'Start conversation').click()
+  await page.goto('/#/practice/deliveries/a1')
+  await page.goto(room)
   await expect(heading(page, 'Pick up a delivery')).toBeFocused()
   await send(page, 'Can this reply be late?')
   await expect(page.getByText('Waiting for the courier…')).toBeVisible()
@@ -138,11 +172,11 @@ test('starting over and Back abort pending replies and ignore late results', asy
   await resolve(0)
   await expect(log(page).getByRole('listitem')).toHaveCount(2)
   await page.goBack()
-  await expect(link(page, 'Start conversation')).toBeFocused()
+  await expect(heading(page, 'A1 · Beginner')).toBeFocused()
   await expect.poll(signals).toEqual([true, true])
   await resolve(1)
   await link(page, 'Progress').click()
-  await expect(page.getByText('0 of 3 activities completed')).toBeVisible()
+  await expect(page.getByText('0 of 4 conversations completed')).toBeVisible()
 })
 
 test('malformed replies are retryable, chat stays text-only and turn exhaustion allows a fresh attempt', async ({ page }) => {
@@ -172,8 +206,8 @@ test('malformed replies are retryable, chat stays text-only and turn exhaustion 
   await button(page, 'Start over').click()
   await expect(input(page)).toBeFocused()
   await expect(log(page).getByRole('listitem')).toHaveCount(1)
-  await link(page, 'Back to Conversation').click()
-  await expect(link(page, 'Start conversation')).toBeFocused()
+  await link(page, 'Back to conversations').click()
+  await expect(heading(page, 'A1 · Beginner')).toBeFocused()
 })
 
 test('composer stays usable with a reduced phone viewport in light and dark mode', async ({ page }, testInfo) => {

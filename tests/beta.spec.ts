@@ -6,15 +6,26 @@ import { expect, test, type Page } from '@playwright/test'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 const password = 'original-browser-beta-password'
-const delivery = 'Pick up a delivery'
+const delivery = 'Courier entrance call'
 
 async function enterAccount(page: Page, mode: 'Sign up' | 'Sign in', email: string, secret = password) {
-  await page.getByRole('banner').getByRole('button', { name: mode, exact: true }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Account options' }).click()
+  await page.getByRole('group', { name: 'Account actions' }).getByRole('button', {
+    name: mode === 'Sign up' ? 'Create account' : mode, exact: true,
+  }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Email').fill(email)
   await dialog.getByLabel('Password').fill(secret)
   await dialog.getByRole('button', { name: mode, exact: true }).click()
-  await expect(page.getByRole('banner').getByText(email)).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  await button(page, 'Account options').click()
+  await expect(page.getByRole('group', { name: 'Account actions' }).getByText(email)).toBeVisible()
+  await button(page, 'Account options').click()
+}
+
+async function signOutAccount(page: Page) {
+  await page.getByRole('banner').getByRole('button', { name: 'Account options' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
 }
 
 test('account progress recovers from failures and follows the signed-in account across browsers', async ({ page, browser, baseURL }) => {
@@ -30,9 +41,9 @@ test('account progress recovers from failures and follows the signed-in account 
   await link(page, 'Progress').click()
   await expect(page.getByRole('alert')).toHaveText('Could not load your progress.')
   await button(page, 'Retry progress').click()
-  await expect(page.getByText('0 of 3 lessons completed')).toBeVisible()
-  await link(page, 'Home').click()
-  await link(page, 'Start lesson').click()
+  await expect(page.getByText('0 of 4 conversations completed')).toBeVisible()
+  await page.goto('/#/practice/deliveries/a1')
+  await link(page, 'Courier entrance call').click()
   await expect(page.getByRole('progressbar', { name: 'Lesson steps' })).toHaveAttribute('value', '1')
   await button(page, 'A').click()
   await button(page, 'Try the call').click()
@@ -46,14 +57,13 @@ test('account progress recovers from failures and follows the signed-in account 
   await button(page, 'Retry save').click()
   await saved
   await expect(button(page, 'Retry save')).toHaveCount(0)
-  await link(page, 'Back to Home').click()
+  await link(page, 'Back to conversations').click()
   await link(page, 'Progress').click()
-  await expect(page.getByText('1 of 3 lessons completed')).toBeVisible()
+  await expect(page.getByText('1 of 4 conversations completed')).toBeVisible()
   await page.reload()
   await expect(link(page, delivery)).toBeVisible()
 
-  await page.getByRole('navigation', { name: 'Learning modes' }).getByRole('link', { name: 'Vocabulary' }).click()
-  await link(page, 'Start vocabulary').click()
+  await page.goto('/#/lesson/delivery-vocabulary')
   await button(page, 'Check your recall').click()
   await page.getByRole('radio', { name: 'At entrance A' }).check()
   await page.route('**/api/progress/delivery-vocabulary', route => route.fulfill({ status: 503 }), { times: 1 })
@@ -73,10 +83,9 @@ test('account progress recovers from failures and follows the signed-in account 
   await page.getByRole('radio', { name: 'At entrance B' }).check()
   await button(page, 'Check answer').click()
   await expect(page.getByRole('heading', { name: 'Correct!' })).toBeVisible()
-  await link(page, 'Continue to Listen & Speak').click()
-  await link(page, 'Progress').click()
+  await page.goto('/#/progress')
   await page.reload()
-  await expect(page.getByText('1 of 3 activities completed')).toBeVisible()
+  await expect(page.getByText('Vocabulary · Completed', { exact: true })).toBeVisible()
   const readProgress = await page.request.get('/api/progress')
   expect((await readProgress.json()).completions.filter((item: { lessonId: string }) =>
     item.lessonId === 'delivery-vocabulary')).toEqual([completion])
@@ -87,11 +96,11 @@ test('account progress recovers from failures and follows the signed-in account 
     await second.goto('/#/progress')
     await enterAccount(second, 'Sign in', a)
     await expect(link(second, delivery)).toBeVisible()
-    await expect(second.getByText('1 of 3 activities completed')).toBeVisible()
-    await button(second, 'Sign out').click()
+    await expect(second.getByText('Vocabulary · Completed', { exact: true })).toBeVisible()
+    await signOutAccount(second)
     await enterAccount(second, 'Sign up', b)
-    await expect(second.getByText('0 of 3 lessons completed')).toBeVisible()
-    await expect(second.getByText('0 of 3 activities completed')).toBeVisible()
+    await expect(second.getByText('0 of 4 conversations completed')).toBeVisible()
+    await expect(second.getByText('Earlier delivery practice')).toHaveCount(0)
     await expect(link(second, delivery)).toHaveCount(0)
   } finally {
     await context.close()
@@ -109,15 +118,16 @@ test('missing lessons, privacy and help have usable navigation at 360 px', async
   await page.goto('/#/lesson/unknown')
   await expect(page.getByRole('heading', { name: 'Lesson unavailable' })).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(link(page, 'Back to Library')).toBeFocused()
+  await expect(link(page, 'Back to topics')).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Conversation practice' })).toBeFocused()
+  await link(page, 'Settings').click()
   await link(page, 'Privacy').click()
   await expect(page.getByRole('heading', { name: 'Privacy' })).toBeFocused()
   await expect(page.getByText(/session cookie keeps/)).toBeVisible()
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Help' }).click()
+  await link(page, 'Help').click()
   await expect(page.getByRole('heading', { name: 'Help' })).toBeFocused()
-  await expect(link(page, 'Browse lessons')).toBeVisible()
+  await expect(link(page, 'Browse conversations')).toBeVisible()
 })
 
 test('the test inbox link resets the password and returns to normal sign-in', async ({ page }) => {
@@ -128,8 +138,9 @@ test('the test inbox link resets the password and returns to normal sign-in', as
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto('/')
   await enterAccount(page, 'Sign up', email)
-  await button(page, 'Sign out').click()
-  await button(page, 'Sign in').click()
+  await signOutAccount(page)
+  await page.getByRole('banner').getByRole('button', { name: 'Account options' }).click()
+  await page.getByRole('group', { name: 'Account actions' }).getByRole('button', { name: 'Sign in' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Forgot password?' }).click()
   await dialog.getByLabel('Email').fill(email)
@@ -159,6 +170,9 @@ test('the test inbox link resets the password and returns to normal sign-in', as
   await dialog.getByLabel('Email').fill(email)
   await dialog.getByLabel('Password').fill(newPassword)
   await dialog.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('banner').getByText(email)).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  await button(page, 'Account options').click()
+  await expect(page.getByRole('group', { name: 'Account actions' }).getByText(email)).toBeVisible()
+  await button(page, 'Account options').click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })

@@ -1,57 +1,61 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Learning modes' })
-  .getByRole('link', { name, exact: true })
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const homeTitle = 'Practise Finnish for everyday situations.'
-const deliveryTitle = 'Pick up a delivery'
+const practice = 'Conversation practice'
+const delivery = 'Pick up a delivery'
+const scripted = 'Courier entrance call'
+const deliveryLevel = '/#/practice/deliveries/a1'
 
-test('keyboard navigation, Back, and refresh work across shell destinations', async ({ page }) => {
+test('topic, level and conversation navigation support keyboard, Back and refresh', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 })
   await page.goto('/')
-  await expect(heading(page, 'Vocabulary')).toBeVisible()
-  await expect(nav(page, 'Vocabulary')).toHaveAttribute('aria-current', 'page')
+  await expect(heading(page, practice)).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(nav.getByRole('link')).toHaveCount(1)
+  await expect(nav.getByRole('link')).toHaveAttribute('aria-current', 'page')
   await page.keyboard.press('Tab')
   await expect(link(page, 'Sano Vaan')).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(nav(page, 'Vocabulary')).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(nav(page, 'Listen & Speak')).toBeFocused()
-  await expect(nav(page, 'Listen & Speak')).toHaveCSS('outline-width', '2px')
-  await page.keyboard.press('Enter')
-  await expect(heading(page, 'Listen & Speak')).toBeFocused()
-  await expect(nav(page, 'Listen & Speak')).toHaveAttribute('aria-current', 'page')
-  await page.goBack()
-  await expect(heading(page, 'Vocabulary')).toBeFocused()
-  await link(page, 'Library').click()
-  await expect(heading(page, 'Library')).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(link(page, deliveryTitle)).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(heading(page, deliveryTitle)).toBeFocused()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-  await expect(link(page, 'Back to lessons')).toHaveCount(1)
-  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(link(page, practice)).toBeFocused()
+  await expect(link(page, practice)).toHaveCSS('outline-width', '2px')
+  await link(page, 'Deliveries').click()
+  await expect(heading(page, 'Deliveries')).toBeFocused()
+  await link(page, 'A1 · Beginner').click()
+  await expect(heading(page, 'A1 · Beginner')).toBeFocused()
   await page.reload()
-  await expect(heading(page, deliveryTitle)).toBeFocused()
-  await expect(heading(page, 'Learn')).toBeVisible()
+  await expect(link(page, delivery)).toBeVisible()
+  await link(page, delivery).click()
+  await expect(heading(page, delivery)).toBeFocused()
+  await page.reload()
+  await expect(heading(page, 'Learn the phrases')).toBeVisible()
   await page.goBack()
-  await expect(link(page, deliveryTitle)).toBeFocused()
+  await expect(link(page, delivery)).toBeFocused()
+  await page.goBack()
+  await expect(link(page, 'A1 · Beginner')).toBeFocused()
+  await page.goBack()
+  await expect(link(page, 'Deliveries')).toBeFocused()
   await link(page, 'Progress').click()
-  await expect(link(page, 'Progress')).toHaveAttribute('aria-current', 'page')
-  await expect(heading(page, 'Complete your first lesson')).toBeVisible()
-  await page.reload()
-  await expect(heading(page, 'Progress')).toBeFocused()
-  await link(page, 'Browse lessons').click()
-  await expect(heading(page, 'Library')).toBeFocused()
-  await link(page, 'Home').click()
-  await expect(heading(page, homeTitle)).toBeFocused()
+  await expect(page.getByText('0 of 4 conversations completed')).toBeVisible()
+  await link(page, 'Browse conversations').click()
+  await expect(heading(page, practice)).toBeFocused()
 })
 
-test('only Review records completion and each lesson is counted once across reloads', async ({ page }) => {
-  test.setTimeout(60_000)
+test('shared Home, Library and skill URLs lead to the new catalogue', async ({ page }) => {
+  for (const path of ['home', 'library']) {
+    await page.goto('/#/' + path)
+    await expect(page).toHaveURL(/#\/practice$/)
+    await expect(heading(page, practice)).toBeVisible()
+  }
+  for (const path of ['vocabulary', 'listen-and-speak', 'conversation']) {
+    await page.goto('/#/' + path)
+    await expect(page).toHaveURL(/#\/practice\/deliveries\/a1$/)
+    await expect(link(page, delivery)).toBeVisible()
+  }
+})
+
+test('scripted reviews count once and keep their original progress ID', async ({ page }) => {
   await page.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function () {
@@ -59,37 +63,33 @@ test('only Review records completion and each lesson is counted once across relo
       return play.call(this)
     }
   })
-  await page.goto('/#/home')
-  await link(page, 'Start lesson').click()
+  await page.goto(deliveryLevel)
+  await link(page, scripted).click()
   await button(page, 'A').click()
-  await link(page, 'Back to Home').click()
-  await expect(link(page, 'Start lesson')).toBeFocused()
+  await link(page, 'Back to conversations').click()
+  await expect(link(page, scripted)).toBeFocused()
   await link(page, 'Progress').click()
-  await expect(page.getByText('0 of 3 lessons completed')).toBeVisible()
-  await link(page, 'Home').click()
-  await link(page, 'Start lesson').click()
-  await expect(button(page, 'Try the call')).toHaveCount(0)
+  await expect(page.getByText('0 of 4 conversations completed')).toBeVisible()
+  await page.goto(deliveryLevel)
+  await link(page, scripted).click()
   await button(page, 'A').click()
   await button(page, 'Try the call').click()
   await button(page, 'Entrance A').click()
   await expect(heading(page, 'The courier is at entrance B.')).toBeFocused()
-  await link(page, 'Back to Home').click()
-  await expect(link(page, 'Start lesson')).toBeFocused()
+  await link(page, 'Back to conversations').click()
   await link(page, 'Progress').click()
-  await expect(page.getByText('1 of 3 lessons completed')).toBeVisible()
   await page.reload()
-  await expect(page.getByText('1 of 3 lessons completed')).toBeVisible()
-  await link(page, deliveryTitle).click()
+  await expect(page.getByText('1 of 4 conversations completed')).toBeVisible()
+  await link(page, scripted).click()
   await button(page, 'A').click()
   await button(page, 'Try the call').click()
   await button(page, 'Entrance B').click()
   await link(page, 'Back to Progress').click()
-  await expect(link(page, deliveryTitle)).toBeFocused()
-  await expect(page.getByText('1 of 3 lessons completed')).toBeVisible()
-  await expect(link(page, deliveryTitle)).toHaveCount(1)
+  await expect(link(page, scripted)).toBeFocused()
+  await expect(page.getByText('1 of 4 conversations completed')).toBeVisible()
 })
 
-test('browser Back stops room audio and a direct room link exits to Library', async ({ page }) => {
+test('browser Back stops room audio and direct calls exit to their level', async ({ page }) => {
   await page.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function () {
@@ -98,7 +98,7 @@ test('browser Back stops room audio and a direct room link exits to Library', as
     }
   })
   const title = 'Reschedule an apartment viewing'
-  await page.goto('/#/library')
+  await page.goto('/#/practice/housing/a2')
   await link(page, title).click()
   await button(page, 'Wednesday, 16:00').click()
   await button(page, 'Try the call').click()
@@ -107,55 +107,29 @@ test('browser Back stops room audio and a direct room link exits to Library', as
   await expect(link(page, title)).toBeFocused()
   expect(await page.evaluate(() => Object.getOwnPropertyDescriptor(window, 'activeClip')?.value.paused)).toBe(true)
   await page.goto('/#/lesson/maintenance-reschedule')
-  await expect(heading(page, 'Reschedule a maintenance visit')).toBeFocused()
-  await link(page, 'Back to lessons').click()
-  await expect(page).toHaveURL(/#\/library$/)
+  await link(page, 'Back to conversations').click()
+  await expect(page).toHaveURL(/#\/practice\/maintenance\/a2$/)
   await expect(link(page, 'Reschedule a maintenance visit')).toBeFocused()
 })
 
-test('shell layout supports phone and desktop in both appearance modes', async ({ page }, testInfo) => {
-  test.setTimeout(90_000)
-  for (const width of [360, 430, 1200]) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.setViewportSize({ width, height: 800 })
-      await page.emulateMedia({ colorScheme })
-      await page.goto('/')
-      await expect(heading(page, 'Vocabulary')).toBeVisible()
-      const capture = async (view: string) => {
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-        await page.screenshot({ path: testInfo.outputPath(`${width}-${colorScheme}-${view}.png`), fullPage: true })
-      }
-      await expect(page.locator('html')).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(13, 22, 38)' : 'rgb(247, 245, 239)')
-      const navigation = page.getByRole('navigation')
-      await expect(navigation).toHaveCSS('position', width < 704 ? 'fixed' : 'static')
-      for (const item of await navigation.getByRole('link').all()) {
-        const box = await item.boundingBox()
-        expect(box!.height).toBeGreaterThanOrEqual(44)
-        expect(box!.width).toBeGreaterThanOrEqual(44)
-      }
-      await capture('vocabulary')
-      await link(page, 'Start vocabulary').click()
-      await expect(heading(page, 'Learn the phrases')).toBeVisible()
-      await capture('vocabulary-room')
-      await button(page, 'Check your recall').click()
-      await page.getByRole('radio', { name: 'At entrance B' }).check()
-      await button(page, 'Check answer').click()
-      await expect(heading(page, 'Correct!')).toBeFocused()
-      await capture('vocabulary-feedback')
-      await link(page, 'Continue to Listen & Speak').click()
-      await expect(heading(page, 'Listen & Speak')).toBeFocused()
-      await link(page, 'Library').click()
-      await expect(heading(page, 'Library')).toBeVisible()
-      await expect(page.getByRole('main').getByRole('link')).toHaveCount(3)
-      await capture('library')
-      await link(page, 'Progress').click()
-      await expect(heading(page, 'Complete your first lesson')).toBeVisible()
-      await capture('progress')
-      await link(page, 'Browse lessons').click()
-      await link(page, 'Reschedule an apartment viewing').click()
-      await expect(heading(page, 'Reschedule an apartment viewing')).toBeFocused()
-      await expect(page.getByRole('navigation')).toHaveCount(0)
-      await capture('room')
+test('desktop sidebar and mobile toolbar keep sign-in in the account menu', async ({ page }) => {
+  for (const width of [1200, 360, 430]) {
+    await page.setViewportSize({ width, height: 720 })
+    await page.goto('/')
+    const shell = page.getByRole('banner')
+    const openAccount = button(page, 'Account options')
+    await expect(shell).toHaveCSS('position', width === 1200 ? 'fixed' : 'relative')
+    await expect(button(page, 'Sign in')).toHaveCount(0)
+    if (width === 1200) {
+      expect((await openAccount.boundingBox())!.y).toBeGreaterThan((await link(page, 'Settings').boundingBox())!.y)
+      expect((await link(page, 'Settings').boundingBox())!.y).toBeGreaterThan((await link(page, practice).boundingBox())!.y)
     }
+    await link(page, 'Settings').click()
+    await expect(heading(page, 'Settings')).toBeFocused()
+    await openAccount.click()
+    await expect(page.getByRole('group', { name: 'Account actions' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(openAccount).toBeFocused()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
 })

@@ -10,6 +10,7 @@ export function AuthControls({ visible, auth, locationKey, signInIntent }: {
   signInIntent: number
 }) {
   const { user, status, setAccount } = auth
+  const [menuOpen, setMenuOpen] = useState(false)
   const [mode, setMode] = useState<Mode>('login')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -21,7 +22,10 @@ export function AuthControls({ visible, auth, locationKey, signInIntent }: {
   const restoreFocus = useRef(false)
   const handledIntent = useRef(0)
 
-  useEffect(() => { dialog.current?.close() }, [locationKey])
+  useEffect(() => {
+    dialog.current?.close()
+    setMenuOpen(false)
+  }, [locationKey])
 
   useEffect(() => {
     if (signInIntent === handledIntent.current) return
@@ -37,6 +41,7 @@ export function AuthControls({ visible, auth, locationKey, signInIntent }: {
   }, [user])
 
   function open(nextMode: Mode) {
+    setMenuOpen(false)
     setMode(nextMode)
     setError('')
     setNotice('')
@@ -87,6 +92,7 @@ export function AuthControls({ visible, auth, locationKey, signInIntent }: {
         method: 'POST', signal: AbortSignal.timeout(8000), referrerPolicy: 'strict-origin',
       })
       if (!response.ok) throw new Error('Sign out failed')
+      setMenuOpen(false)
       restoreFocus.current = true
       setAccount(null)
     } catch {
@@ -99,24 +105,52 @@ export function AuthControls({ visible, auth, locationKey, signInIntent }: {
   const label = mode === 'register' ? 'Sign up' : mode === 'forgot-password' ? 'Forgot password' : 'Sign in'
 
   return (
-    <div className="account">
-      {visible && status === 'checking' && <p role="status" className="voice-label">Checking account…</p>}
-      {visible && status === 'error' && (
-        <button type="button" className="quiet" onClick={auth.retry}>Account unavailable. Retry</button>
+    <div className="account" onKeyDown={event => {
+      if (event.key === 'Escape' && menuOpen) {
+        setMenuOpen(false)
+        focusTarget.current?.focus()
+      }
+    }}>
+      {visible && (
+        <>
+          <button type="button" className="account-trigger" ref={focusTarget}
+            aria-label="Account options" aria-expanded={menuOpen}
+            aria-controls="account-menu" onClick={() => setMenuOpen(value => !value)}>
+            <span className="account-avatar" aria-hidden="true">
+              {user ? user.email.slice(0, 1).toUpperCase() : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                  strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M5 21a7 7 0 0 1 14 0" />
+                </svg>
+              )}
+            </span>
+            <span className="account-trigger-copy">
+              <strong>{user ? 'Your account' : 'Account'}</strong>
+              <span>{status === 'checking' ? 'Checking…' : user?.email ?? 'Sign in or sign up'}</span>
+            </span>
+            <span className="account-chevron" aria-hidden="true">⌄</span>
+          </button>
+          {menuOpen && <div className="account-menu" id="account-menu" role="group" aria-label="Account actions">
+            {status === 'checking' ? <p role="status" className="voice-label">Checking account…</p>
+              : status === 'error' ? (
+                <button type="button" className="quiet" onClick={auth.retry}>Account unavailable. Retry</button>
+              ) : user ? (
+                <>
+                  <p className="account-email">{user.email}</p>
+                  <button type="button" className="quiet" disabled={busy}
+                    onClick={signOut}>Sign out</button>
+                  {error && <p className="account-error" role="alert">{error}</p>}
+                </>
+              ) : (
+                <>
+                  <button type="button" className="quiet" onClick={() => open('login')}>Sign in</button>
+                  <button type="button" className="secondary" onClick={() => open('register')}>Create account</button>
+                </>
+              )}
+          </div>}
+        </>
       )}
-      {visible && status !== 'checking' && (user ? (
-        <>
-          <span className="account-email">{user.email}</span>
-          <button type="button" className="quiet" ref={focusTarget} disabled={busy}
-            onClick={signOut}>Sign out</button>
-          {error && <p className="account-error" role="alert">{error}</p>}
-        </>
-      ) : (
-        <>
-          <button type="button" className="quiet" ref={focusTarget} onClick={() => open('login')}>Sign in</button>
-          <button type="button" className="secondary" onClick={() => open('register')}>Sign up</button>
-        </>
-      ))}
       <dialog className="auth-dialog" ref={dialog} aria-labelledby="auth-title"
         onCancel={event => { if (busy) event.preventDefault() }}>
         <form ref={form} onSubmit={submit}>

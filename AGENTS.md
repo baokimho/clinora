@@ -1,18 +1,26 @@
-Sano Vaan
-Sano Vaan helps A1–A2 learners handle everyday situations in spoken Finnish. Read [design.md](design.md) for the learner experience, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation decisions, and [ROADMAP.md](ROADMAP.md) for the current milestone.
-Next milestone
-- Follow [ROADMAP.md](ROADMAP.md) for the current scope. Build Pick up a delivery across Vocabulary, Listen & Speak, and Conversation using the learner flow in [design.md](design.md).
-- Use the existing React, TypeScript, and Vite shell and shared Lesson Room. Put Progress in the header and keep the existing scripted lessons reachable.
-- Use English for the interface and translations, with Finnish for vocabulary, dialogue, and model phrases.
-- Keep existing lesson IDs and their completion history valid. Register stable IDs for the new activities. Save account completions in PostgreSQL and guest completions in the browser. Offer a retry from the result when a save fails.
-- Use the existing same-origin Express API and stateful session for private account data. Keep service credentials in the backend.
-Implementation
-- Keep scenario dialogue, translations, audio references, and the correct outcome together in a typed data record. Let the UI handle interaction and render from that record.
-- Start audio from a learner action. Keep one clip active at a time and give learners replay, pause, and a text path if playback fails.
-- Use semantic controls, visible keyboard focus, and text feedback. Set the language of Finnish text to Finnish, and keep the primary actions usable on a narrow phone.
-- Follow the copy and visual tokens in [design.md](design.md). Update the relevant design section when a product decision changes the flow.
-- Keep pronunciation and language claims grounded in the lesson content. Label temporary audio as demo audio, and have a native Finnish speaker review the final script and record the dialogue before a listening pilot.
-Verification
-- Exercise the delivery topic across all three modes, including microphone permission and chat retry. Verify browser Back, refresh, exit focus, guest and account progress, and the existing scripted call paths. Run the relevant auth and recovery regressions when shell navigation or account state changes.
-- Check the flow at a narrow phone width and with keyboard controls on a desktop.
-- Run the build and any relevant checks already defined in the project after implementation changes. Report any checks that could not be run.
+# Sano Vaan
+
+Sano Vaan helps people who are new to Finland practise communicating in everyday situations. The first pilot is for A1–A2 learners who have heard some Finnish, can follow part of a conversation, and often get stuck when it is their turn to reply. Read [design.md](design.md) for the learner experience, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation decisions, and [ROADMAP.md](ROADMAP.md) for scope.
+
+## Current milestone
+
+- Take scope from [ROADMAP.md](ROADMAP.md). Use **Conversation practice** as the main learning entry. Guide learners from a topic to a level and a conversation, then keep preparation, playback, recording, and the reply within the lesson.
+- Use delivery, maintenance rescheduling, and apartment viewing as demo content. Delivery exercises the guided flow and the typed API. The scripted calls verify shared playback, transcripts, branches, and progress.
+- Keep saved progress and existing shared URLs valid. Add lessons in the catalogue and reuse activity contracts where they fit.
+
+## Implementation
+
+- Give each new lesson a practical communication goal. Use a typed record for its content and an activity contract that fits the interaction and its result. Reuse supported activities. Add new contracts and rendering only when a real lesson needs a new interaction.
+- Keep the shell, routes, and progress integration in App. Keep guided flow and activity selection in LessonRoom. Put specialised interaction and decision rules in the activity component or module.
+- Keep existing IDs and completion history meaningful. Register stable IDs and revisions. Save account completions in PostgreSQL and guest completions in the browser. Keep the result visible and offer a retry if saving fails.
+- Use the existing same-origin Express API and stateful session for private account data. Keep service credentials on the backend.
+- Use English for the interface and translations, and Finnish for vocabulary, dialogue, and model phrases. Set the language of Finnish text with `lang="fi"`.
+- Start audio from a learner action. Keep one clip active at a time and offer replay, pause, and a text path when playback fails.
+- Use semantic controls, visible keyboard focus, and text feedback. Keep primary actions usable on narrow phones and follow the visual tokens in [design.md](design.md). Update the relevant design section when a product decision changes the flow.
+- Base pronunciation and meaning feedback on evidence the activity can assess. Keep local speaking self-review separate from a confirmed conversation outcome. Label temporary audio **Demo voice** and have a native Finnish speaker review the script and recordings before the pilot.
+
+## Verification
+
+- Exercise the lesson’s own paths and outcomes. Verify Back, refresh, exit focus, guest and account progress, and applicable audio, microphone, and chat recovery paths. Use the current demos to check that existing flows still work.
+- Run auth and password recovery regressions when shell navigation or account state changes. Check narrow-phone layouts and desktop keyboard operation.
+- Run the build and relevant project checks after implementation changes. Report checks that could not be run.
