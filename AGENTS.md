@@ -1,6 +1,6 @@
 # Clinora contributor instructions
 
-Read [product](docs/product.md), [roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), and [design](design.md) before changing behaviour. Read the relevant module spec and [testing guide](docs/testing.md). Follow the current roadmap milestone and identify implemented, planned, and experimental capabilities explicitly.
+Read [product](docs/product.md), [roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), and [design](design.md) before changing behaviour. Read the relevant module spec. Follow the current roadmap milestone and identify implemented, planned, and experimental capabilities explicitly.
 
 ## Implementation
 
@@ -17,6 +17,35 @@ Read [product](docs/product.md), [roadmap](ROADMAP.md), [architecture](ARCHITECT
 - Base feedback on available evidence. Keep pronunciation self-review separate from semantic outcomes. Avoid unsupported pronunciation and medical assessments.
 - Minimise stored learner audio and personal information. Keep raw recordings and patient dialogue out of persistent learning records.
 
-## Verification
+## Development scope and efficiency
 
-Update relevant documentation with product or implementation decisions. Run builds and focused regression suites, including auth and recovery for shell or account changes. Check Back, refresh, exit focus, applicable audio and microphone recovery, and guest and account progress at desktop and phone widths. Use isolated databases and provider fixtures. Report incomplete checks, limitations, and unresolved issues.
+- Read the relevant documentation and source before editing. For isolated changes, limit searches to affected areas and avoid rereading unchanged files.
+- Keep changes within the requested scope. Avoid unrelated refactoring, features, and optimisations. Update relevant documentation with product or implementation decisions.
+- Reuse safe development infrastructure and compatible installed dependencies. Run independent checks in parallel when practical. Run builds, set up databases, start external services, use browser automation, and install dependencies only when required for the task or its verification. Use paid API credits only when required and authorised.
+- Reuse successful check results unless later changes invalidate them. Finish once the requested work and appropriate verification are complete.
+
+## Risk-based verification
+
+Apply these defaults to all current and future Clinora modules. Choose focused checks during development and adjust coverage for actual risk and affected dependencies. Use the [testing guide](docs/testing.md) for check setup and commands.
+
+| Change type | Default verification |
+| --- | --- |
+| Documentation only | Review affected content and relevant links |
+| Text, labels, or icons | Verify affected content or rendering |
+| CSS or styling | Check affected UI at relevant viewports |
+| UI component | Type-check and run relevant component tests |
+| Frontend logic | Type-check and run targeted behaviour tests |
+| Backend logic | Run targeted unit and integration tests |
+| API contract | Run relevant producer and consumer tests |
+| Authentication or security | Run relevant security regression tests |
+| Database schema | Validate migrations and run affected integration tests |
+| 3D rendering | Check relevant interactions, rendering, and performance |
+| AI or voice | Run targeted fixture-based tests and check relevant lifecycle paths |
+| Shared infrastructure | Run regression tests for affected consumers |
+| Major architectural change | Run broader regression tests |
+| Release preparation | Run the full verification suite |
+
+- For shell or account changes, cover authentication and recovery. For affected learner flows, check Back, refresh, exit focus, audio and microphone recovery, and guest and account progress at desktop and phone widths as applicable. Use isolated databases and prefer fixtures or mocks for external providers.
+- Investigate failures to identify implementation defects, environment issues, or flaky tests. Rerun the failing tests or affected group first, then expand coverage if evidence points to broader regressions. Avoid repeating the full suite for isolated failures. Keep assertions and coverage intact, report failures, and change timeouts only when supported by the cause.
+- Run the full suite when the user requests it, during release preparation, when changes affect multiple critical flows or shared infrastructure with broad impact, when targeted tests suggest systemic regressions, or when CI or repository policy requires it.
+- Report changes, affected files or modules, checks actually run and their results, and any remaining issues or unverified risks. Keep the report proportional to the task.
