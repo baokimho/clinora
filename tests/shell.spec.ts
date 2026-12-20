@@ -16,7 +16,7 @@ test('topic, level and conversation navigation support keyboard, Back and refres
   await expect(nav.getByRole('link')).toHaveText([practice, 'Talk with AI'])
   await expect(nav.getByRole('link', { name: practice })).toHaveAttribute('aria-current', 'page')
   await page.keyboard.press('Tab')
-  await expect(link(page, 'Sano Vaan')).toBeFocused()
+  await expect(link(page, 'Clinora')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(link(page, practice)).toBeFocused()
   await expect(link(page, practice)).toHaveCSS('outline-width', '2px')
@@ -133,4 +133,37 @@ test('desktop sidebar and mobile toolbar keep sign-in in the account menu', asyn
     await expect(openAccount).toBeFocused()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
+})
+
+test('Clinora keeps earlier guest progress after reload', async ({ page }) => {
+  const legacy = 'sano-vaan:completed:delivery-vocabulary'
+  const current = 'clinora:completed:delivery-vocabulary'
+  await page.addInitScript(key => {
+    if (!sessionStorage.getItem('block-migration')) return
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key) throw new DOMException('Storage full', 'QuotaExceededError')
+      setItem.call(this, name, value)
+    }
+  }, current)
+  await page.goto('/#/progress')
+  await page.evaluate(({ legacy }) => {
+    localStorage.setItem(legacy, '1')
+    sessionStorage.setItem('block-migration', '1')
+  }, { legacy })
+
+  await page.reload()
+  await expect(page).toHaveTitle('Progress · Clinora')
+  await expect(page.getByText('Vocabulary · Completed')).toBeVisible()
+  expect(await page.evaluate(key => localStorage.getItem(key), legacy)).toBe('1')
+  expect(await page.evaluate(key => localStorage.getItem(key), current)).toBeNull()
+
+  await page.evaluate(() => sessionStorage.removeItem('block-migration'))
+  await page.reload()
+  await expect(page.getByText('Vocabulary · Completed')).toBeVisible()
+  expect(await page.evaluate(key => localStorage.getItem(key), legacy)).toBeNull()
+  expect(await page.evaluate(key => localStorage.getItem(key), current)).toBe('1')
+
+  await page.reload()
+  await expect(page.getByText('Vocabulary · Completed')).toBeVisible()
 })

@@ -78,7 +78,7 @@ test('guest vocabulary can retry browser persistence without leaving feedback', 
     const setItem = Storage.prototype.setItem
     let failed = false
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'sano-vaan:completed:delivery-vocabulary' && !failed) {
+      if (key === 'clinora:completed:delivery-vocabulary' && !failed) {
         failed = true
         throw new DOMException('Temporary storage failure', 'QuotaExceededError')
       }

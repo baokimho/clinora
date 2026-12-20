@@ -115,7 +115,7 @@ for (const account of [false, true]) {
     if (account) {
       await page.route('**/api/progress/delivery-practice', route => route.fulfill({ status: 503 }), { times: 1 })
     } else {
-      expect(await page.evaluate(() => localStorage.getItem('sano-vaan:completed:delivery-practice'))).toBeNull()
+      expect(await page.evaluate(() => localStorage.getItem('clinora:completed:delivery-practice'))).toBeNull()
     }
     await record(page)
     await button(page, 'Transcribe recording').click()

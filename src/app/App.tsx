@@ -82,7 +82,7 @@ export function App() {
   useEffect(() => {
     const prior = previous.current
     previous.current = { hash, lessonId: lesson?.id }
-    document.title = `${title} · Sano Vaan`
+    document.title = `${title} · Clinora`
     if (prior?.hash === hash || (!prior && !hash)) return
 
     const opener = !lesson && prior?.lessonId ? document.getElementById(`launch-${prior.lessonId}`) : null
@@ -125,7 +125,7 @@ export function App() {
     <div className="app-shell">
       <header className="app-header">
         <div className="sidebar-inner">
-          <a className="wordmark" href={practicePath}>Sano <span>Vaan</span></a>
+          <a className="wordmark" href={practicePath}>Clinora</a>
           {!lesson && (
             <>
               <nav className="app-nav" aria-label="Main navigation">

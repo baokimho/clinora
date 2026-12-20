@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type Account = { id: string; email: string; createdAt: string }
 type Status = 'checking' | 'ready' | 'expired' | 'error'
-const marker = 'sano-vaan:signed-in'
+const marker = 'clinora:signed-in'
 
 export function useAuth() {
   const [user, setUser] = useState<Account | null>(null)

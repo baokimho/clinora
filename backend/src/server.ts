@@ -48,7 +48,7 @@ pool.on('error', () => console.error('PostgreSQL connection error'))
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) })
 const store = new (pgSession(session))({ pool, disableTouch: true, errorLog: () => console.error('Session store error') })
 const sessionMs = 7 * 24 * 60 * 60 * 1000
-const cookieName = production ? '__Host-sano.sid' : 'sano.sid'
+const cookieName = production ? '__Host-clinora.sid' : 'clinora.sid'
 const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' } as const
 const dummyHash = await hashPassword(randomBytes(32))
 const publicUser = { id: true, email: true, createdAt: true } as const
@@ -249,4 +249,4 @@ if (process.env.STATIC_DIR) app.use(express.static(resolve(process.env.STATIC_DI
 
 const port = Number(process.env.API_PORT ?? 3001)
 const host = process.env.API_HOST ?? '127.0.0.1'
-app.listen(port, host, () => console.log('Sano Vaan API listening on ' + host + ':' + port))
+app.listen(port, host, () => console.log('Clinora API listening on ' + host + ':' + port))

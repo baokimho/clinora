@@ -26,7 +26,7 @@ export function recoveryRoutes(prisma: PrismaClient, origins: Set<string>, produ
 
   async function deliver(to: string, token: string) {
     const link = publicOrigin + '/#/reset-password?token=' + token
-    const subject = 'Reset your Sano Vaan password'
+    const subject = 'Reset your Clinora password'
     const text = 'Open this link within 30 minutes to reset your password:\n\n' + link
     if (sink) {
       await mkdir(sink, { recursive: true, mode: 0o700 })

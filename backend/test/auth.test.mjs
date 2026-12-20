@@ -62,7 +62,7 @@ test('PostgreSQL auth normalizes, rotates, expires and revokes sessions', async 
   assert.equal((await me(rotated)).status, 200)
   const loggedOut = await post('logout', {}, rotated)
   assert.equal(loggedOut.status, 204)
-  assert.match(loggedOut.headers.get('set-cookie'), /sano\.sid=;/i)
+  assert.match(loggedOut.headers.get('set-cookie'), /clinora\.sid=;/i)
   const revoked = await me(rotated)
   assert.equal(revoked.status, 401)
   assert.equal((await revoked.json()).expired, true)

@@ -31,7 +31,6 @@
   white-space: nowrap;
 }
 
-.app-header .wordmark span { color: var(--primary); }
 .app-nav { display: grid; }
 
 .app-nav a, .settings-link {

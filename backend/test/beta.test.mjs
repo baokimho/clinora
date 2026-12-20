@@ -105,6 +105,7 @@ test('recovery email expires, succeeds once and revokes even a delayed old-versi
   assert.equal(requested.status, 202)
   assert.deepEqual(await requested.json(), await unknown.json())
   const first = await inbox(email)
+  assert.equal(first.subject, 'Reset your Clinora password')
   assert.equal(new URL(first.link).origin, process.env.PUBLIC_ORIGIN)
   const tokenFrom = mail => new URLSearchParams(new URL(mail.link).hash.split('?')[1]).get('token')
   const expired = tokenFrom(first)

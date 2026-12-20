@@ -2,14 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { lessonCatalogue } from '../content/lesson-catalogue'
 import type { useAuth } from './useAuth'
 
-const completionKey = (id: string) => 'sano-vaan:completed:' + id
+const completionKey = (id: string) => 'clinora:completed:' + id
 type Load = { owner: string; ids: string[]; status: 'loading' | 'ready' | 'error' }
 type Pending = { id: string; owner?: string; state: 'saving' | 'error' }
 
 export function useProgress(auth: ReturnType<typeof useAuth>) {
   const [guest, setGuest] = useState(() => {
     try {
-      return lessonCatalogue.filter(lesson => localStorage.getItem(completionKey(lesson.id)) === '1').map(lesson => lesson.id)
+      return lessonCatalogue.filter(({ id }) => {
+        const key = completionKey(id)
+        const legacyKey = 'sano-vaan:completed:' + id
+        if (localStorage.getItem(legacyKey) !== '1') return localStorage.getItem(key) === '1'
+        try {
+          if (localStorage.getItem(key) !== '1') localStorage.setItem(key, '1')
+          localStorage.removeItem(legacyKey)
+        } catch {
+          // Keep showing the legacy completion and retry the copy on reload.
+        }
+        return true
+      }).map(lesson => lesson.id)
     } catch {
       return []
     }
