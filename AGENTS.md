@@ -1,27 +1,22 @@
-# Sano Vaan
+# Clinora contributor instructions
 
-Sano Vaan helps people who are new to Finland practise communicating in everyday situations. The first pilot is for A1–A2 learners who have heard some Finnish, can follow part of a conversation, and often get stuck when it is their turn to reply. Read [design.md](design.md) for the learner experience, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation decisions, and [ROADMAP.md](ROADMAP.md) for scope.
-
-## Current milestone
-
-- Take scope from [ROADMAP.md](ROADMAP.md). Use **Conversation practice** as the main learning entry. Guide learners from a topic to a level and a conversation. In guided delivery, open the voice inbox with the first courier message and keep support, replies and the result in that thread.
-- Use delivery, maintenance rescheduling, and apartment viewing as demo content. Delivery exercises Finnish transcription, playback and editable replies through the API. The scripted calls verify shared playback, transcripts, branches, and progress.
-- Keep saved progress and existing shared URLs valid. Add lessons in the catalogue and reuse activity contracts where they fit.
+Read [product](docs/product.md), [roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), and [design](design.md) before changing behaviour. Read the relevant module spec and [testing guide](docs/testing.md). Follow the current roadmap milestone and identify implemented, planned, and experimental capabilities explicitly.
 
 ## Implementation
 
-- Give each new lesson a practical communication goal. Use a typed record for its content and an activity contract that fits the interaction and its result. Reuse supported activities. Add new contracts and rendering only when a real lesson needs a new interaction.
-- Keep the shell, routes, and progress integration in App. Keep guided flow and activity selection in LessonRoom. Put specialised interaction and decision rules in the activity component or module.
-- Keep existing IDs and completion history meaningful. Register stable IDs and revisions. Save account completions in PostgreSQL and guest completions in the browser. Keep the result visible and offer a retry if saving fails.
-- Use the existing same-origin Express API and stateful session for private account data. Keep service credentials on the backend.
-- Use English for the interface and translations, and Finnish for vocabulary, dialogue, and model phrases. Set the language of Finnish text with `lang="fi"`.
-- Start audio from a learner action. Keep one clip active at a time and offer replay, pause, and a text path when playback fails.
-- Upload a recording when the learner chooses to transcribe it. Keep recordings and transcripts in the active attempt, and let the learner check the transcript before sending it as a reply.
-- Use semantic controls, visible keyboard focus, and text feedback. Keep primary actions usable on narrow phones and follow the visual tokens in [design.md](design.md). Update the relevant design section when a product decision changes the flow.
-- Base pronunciation and meaning feedback on evidence the activity can assess. Keep local speaking self-review separate from a confirmed conversation outcome. Label temporary audio **Demo voice** and have a native Finnish speaker review the script and recordings before the pilot.
+- Inspect existing flows and callers before introducing a contract or abstraction. Reuse activity contracts when a lesson fits them. Preserve the everyday demos, their URLs and IDs, authentication, progress, and voice behaviour.
+- Keep versioned learning content separate from rendering and specialised rules in the relevant activity. Extend the catalogue using typed records. Keep pilot topics, scenarios, professions, languages, and levels in content or configuration.
+- Keep shell routes, authentication and progress integration in App, and activity selection in LessonRoom. Keep validation, private data, sessions, and provider credentials in the same-origin Express API. Preserve security boundaries and migration history.
+- Give each lesson a communication goal. Preserve historical completions and leave results visible when saving fails. Keep guest progress browser-local and account progress scoped to the validated user.
+- Follow the design tokens and maintain narrow-phone usability, keyboard navigation, visible focus, and accessible alternatives. Use English for the interface and glosses, and mark Finnish dialogue and examples with `lang="fi"`. Start audio from a learner action, support one active clip, and keep a text path. Upload recordings only at the learner’s request and offer an editable transcript before sending.
+
+## Healthcare content and privacy
+
+- Use fictional patients only. Avoid requesting real patient information or accepting identifiable placement details as learning content.
+- Require professional clinical review and qualified Finnish review before pilot use. Label temporary audio **Demo voice**. Verify commercial asset use, modification, redistribution, and attribution rights.
+- Base feedback on available evidence. Keep pronunciation self-review separate from semantic outcomes. Avoid unsupported pronunciation and medical assessments.
+- Minimise stored learner audio and personal information. Keep raw recordings and patient dialogue out of persistent learning records.
 
 ## Verification
 
-- Exercise the lesson’s own paths and outcomes. Verify Back, refresh, exit focus, guest and account progress, and applicable audio, microphone, and chat recovery paths. Use the current demos to check that existing flows still work.
-- Run auth and password recovery regressions when shell navigation or account state changes. Check narrow-phone layouts and desktop keyboard operation.
-- Run the build and relevant project checks after implementation changes. Report checks that could not be run.
+Update relevant documentation with product or implementation decisions. Run builds and focused regression suites, including auth and recovery for shell or account changes. Check Back, refresh, exit focus, applicable audio and microphone recovery, and guest and account progress at desktop and phone widths. Use isolated databases and provider fixtures. Report incomplete checks, limitations, and unresolved issues.

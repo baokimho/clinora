@@ -1,0 +1,26 @@
+# Testing Clinora
+
+Use isolated PostgreSQL storage and a test mail sink. Keep real credentials, production data, and live AI requests outside these checks. See [backend setup](../backend/README.md) for server and database configuration.
+
+## Build
+
+From the repository root:
+
+```sh
+npm exec -- tsc --noEmit
+npm run build
+npm run generate --prefix backend
+npm run build --prefix backend
+```
+
+Run the standalone backend type check from `backend/` with `npm exec -- tsc --noEmit` so TypeScript uses its own project configuration.
+
+## Backend and browser regression
+
+- Migrate an isolated database and run a same-origin API serving the frontend build. Set a test-only session secret, explicit local origin, and a private local `MAIL_SINK_DIR`. Use `AUTH_TEST_URL` when the backend is off port 3001.
+- Start the built API from `backend/` with `node --import ./test-support/openai-fixture.mjs dist/server.js`. Set placeholder `OPENAI_API_KEY` and `OPENAI_MODEL` in that process, and use the default semantic VAD. The fixture handles transcription, model replies, audio, and SDP.
+- Run `npm test --prefix backend` against a dedicated test configuration or run `node --env-file=<test-env> --test` from `backend/`. With no database, `node --test test/conversation.test.mjs test/voice.test.mjs` checks those endpoints directly after build.
+- Restart the isolated API between backend and browser runs to reset process rate limits. Set `PLAYWRIGHT_BASE_URL` to the same-origin fixture server, `AUTH_E2E=1`, `AUTH_MAIL_SINK` to the absolute test inbox path, `CONVERSATION_E2E=1`, and `VOICE_E2E=1`. Run `npm test` at the root. Use installed Chromium or set `PLAYWRIGHT_CHANNEL` to an installed supported browser such as `msedge`.
+- With no test API, `npm test` starts Vite preview. Account and full-stack cases skip, while most shell, lesson, conversation recovery, and simulated WebRTC paths run.
+
+Check Clinora titles and account surfaces, legacy guest storage on reload, existing routes and progress IDs, auth restoration and recovery, keyboard focus, narrow-phone layouts, playback, microphone teardown, retry, and [voice events](voice-chat.md#acceptance-checks). Validate local Markdown links and run `git diff --check` before committing. Track human and device review separately in [pilot review](../PILOT-REVIEW.md).

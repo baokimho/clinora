@@ -1,6 +1,6 @@
-# Sano Vaan Architecture
+# Clinora Architecture
 
-Sano Vaan is a mobile-first web app built with React, TypeScript, and Vite. [design.md](design.md) describes the learner experience. [ROADMAP.md](ROADMAP.md) sets the implementation scope.
+Clinora is a mobile-first web app built with React, TypeScript, and Vite. [design.md](design.md) describes the learner experience. [ROADMAP.md](ROADMAP.md) sets the implementation scope.
 
 ## Current beta
 
@@ -32,28 +32,37 @@ Guided delivery posts reviewed text with the turn history and requests voice thr
 
 `#/voice` opens **Talk with AI** independently of Lesson Room. The [call hook](src/features/voice/useVoiceSession.ts) holds one active attempt, streams microphone input to a WebRTC peer, and attaches the remote track to the page’s audio element. Connection and Realtime events drive call status. Cleanup invalidates the attempt before releasing media and cancelling pending work, so late mic access or replies cannot restart a closed call.
 
-The same-origin [voice session endpoint](backend/src/voice.ts) exchanges SDP using the existing Origin guard and its own request size, IP rate, and time limits. Express supplies the model configuration and Finnish instructions. The browser streams speech directly to OpenAI. Sano Vaan stores no call audio or transcripts and writes no completion for these calls. See [voice chat](docs/voice-chat.md).
+The same-origin [voice session endpoint](backend/src/voice.ts) exchanges SDP using the existing Origin guard and its own request size, IP rate, and time limits. Express supplies the model configuration and Finnish instructions. The browser streams speech directly to OpenAI. Clinora stores no call audio or transcripts and writes no completion for these calls. See [voice chat](docs/voice-chat.md).
 
-## Next design — Topics, lessons, and activities
 
-A topic can contain multiple lessons of increasing difficulty. A lesson defines a communication goal and links to the activities that serve that goal. A short reply may use listening and speaking, while a rescheduling lesson may need several turns and an updated agreement. Reuse the inbox with a new activity record and add its scenario and objective rules to the API when it needs live replies.
+## Proposed platform boundaries
 
-- **Shared catalogue.** Build on the existing catalogue and revision map. Supply stable IDs, published revisions, goals, metadata such as title and difficulty, and activity links. Keep demo content in typed records so its phrases, assets, and rules remain visible and testable.
-- **App and LessonRoom.** App continues to own the shell, routes, and progress integration. LessonRoom owns the guided sequence and activity selection, using the lesson definition to decide what comes next and showing the goal, exit, and relevant progress.
-- **Activity contracts.** Describe the content, state, and result each activity actually needs. A recall check can evaluate a choice, local speaking practice can record self-review, and a conversation can confirm a semantic outcome. A multi-turn lesson can define order, follow-up branches, changes of plan, and several valid outcomes. Keep specialised transitions and evaluation in the corresponding component or module.
-- **Extension test.** Adding a lesson that uses supported activity types should chiefly change lesson data, catalogue registration, and assets. Add a contract and its renderer when a real lesson needs a new interaction. Use delivery first, then a multi-turn maintenance rescheduling lesson to see where the existing mechanisms need to grow.
+Keep the React/Vite frontend and Express/Prisma/PostgreSQL API as one deployable application. Keep the existing sessions, OpenAI adapters, and WebRTC negotiation. Add domain responsibilities inside the application as workflows need them.
 
-Reuse the current shell, room, callbacks, and persistence before adding abstractions. Preserve the meaning of each existing ID and its historical completion. A completion for the original delivery call continues to describe that call.
-
-### Completion, practice, and review
-
-| Record | Meaning and storage |
+| Boundary | Responsibility |
 | --- | --- |
-| Completion | A durable record that a registered conversation or earlier exercise met its own completion rule. Guided delivery saves `delivery-practice` when the API confirms the objective from the submitted text. Earlier delivery activity completions keep their IDs and appear in Progress. The beta stores one completion per ID per guest browser or account. Account records preserve the first completion timestamp and revision. |
-| Practice attempt | One run of an activity, with transient choices, recording, or dialogue as applicable. Attempts currently reset when the activity is left and started again. If later saved, associate them separately with the revision practised. |
-| Next-day review result | A proposed self-report such as **Remembered** or **Needed a hint**, tied to the lesson reviewed. The pilot must verify how guests and accounts save and restore review work across visits. Keep that decision separate from completion and practice-attempt storage. |
+| User accounts | Identity, sessions, recovery, and account ownership. |
+| Learning content | Published versions of lessons, prompts, facts, and objectives. |
+| Languages and professions | Curriculum selection by locale, proficiency, and profession. Rendering receives content and language metadata. |
+| Vocabulary | Lexical entries, inflections, contextual examples, and links to source content. |
+| Anatomical structures and environments | Stable region and object IDs mapped by versioned 3D or 2D geometry. |
+| Learning activities | Typed inputs, learner interactions, and observable outcomes. |
+| Conversations | Fictional scenario facts, turns, and evidence of the communication goal. |
+| Audio | Reviewed assets, playback, and transient recording and transcription. |
+| Review scheduling | Account-owned saved items, review observations, and due times. |
+| Progress tracking | Versioned lesson completion and minimal outcomes, separate from review and transcripts. |
+| AI provider integrations | Server-side credentials, adapters, request limits, and provider error handling. |
+
+See [content model](docs/content-model.md) for stable relationships. Reuse App, LessonRoom, and existing activity contracts where they fit. Add contracts alongside concrete learning flows. Validate references at publication and keep model node IDs separate from learning and vocabulary IDs.
+
+Evaluate Three.js, React Three Fiber, and GLB/glTF for Atlas. Measure optimized and lazy-loaded assets on target mobile devices and retain an equivalent accessible 2D path. Evaluate FSRS for review after collecting retention evidence. These technologies are candidates for future evaluation.
+
+## Brand transition
+
+Clinora reads known guest completions on the same origin and migrates them to the new namespace. A failed copy keeps the original available for a later load. The session cookie rename requires users to sign in again. Existing lesson IDs, account data, and Prisma migrations carry forward. See [database upgrade instructions](backend/README.md#existing-installations).
 
 ## Account authentication and progress
+
 
 The Express API, Prisma schema, and PostgreSQL migrations live in [backend/](backend/README.md). The shell restores account state through `GET /api/auth/me`. PostgreSQL stores normalized unique emails, Argon2id password hashes, and sessions. Authentication rotates session IDs. Protected requests enforce session expiry and the current credential version. Reset links use expiring digests. A transaction consumes the token and increments the credential version so earlier sessions, including racing logins, cannot be used.
 
@@ -65,4 +74,4 @@ Apply exact-origin checks to POST and PUT. Vite proxies `/api` for development a
 
 Review Finnish and English together before recording. Check each recording against its transcript and ship them in the same release. Give a changed clip a new asset name when the spoken information changes.
 
-Use the acceptance criteria in [design.md](design.md). Verify direct links and return focus, playback failure, microphone teardown, chat retry, each lesson’s reachable branches and valid outcomes, and guest and account completion after reload. When guided lessons and review are implemented, verify transitions between activities, restoration of prior completions, and the selected approach to restoring review work.
+Use [design](design.md) for interaction expectations, [testing](docs/testing.md) for repeatable checks, and [pilot review](PILOT-REVIEW.md) for language, clinical, and device sign-off.

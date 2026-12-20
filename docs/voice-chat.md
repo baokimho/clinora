@@ -1,4 +1,6 @@
-# Talk with AI
+# Clinora | Talk with AI
+
+This is the existing free conversation feature. The [planned Patient Simulator](patient-simulator.md) will require explicit scenario goals and separate evaluation.
 
 **Status** Implemented in the web beta. Live Finnish voice, turn timing, and phone behavior are pending pilot checks.
 
@@ -13,7 +15,7 @@ The screen shows **Connecting**, **Listening**, **Thinking**, or **AI speaking**
 - [VoiceChat](../src/features/voice/VoiceChat.tsx) renders the call controls. [useVoiceSession](../src/features/voice/useVoiceSession.ts) owns the microphone, WebRTC peer, and audio element. The `oai-events` data channel carries VAD events and audio buffer events. Response IDs keep old playback events from overriding the state of a later turn. [OpenAI Realtime server events](https://developers.openai.com/api/reference/resources/realtime/server-events)
 - The browser posts its SDP offer to same-origin `POST /api/voice/session`. [Express](../backend/src/voice.ts) checks the offer, supplies server-side session instructions, and exchanges it for an SDP answer with `POST /v1/realtime/calls`. The API key stays on the server. WebRTC carries the microphone and AI audio between the browser and OpenAI. [OpenAI Realtime WebRTC guide](https://developers.openai.com/api/docs/guides/voice-webrtc?voice-api=realtime)
 - The defaults are `gpt-realtime-2.1`, voice `marin`, and semantic VAD with low eagerness. VAD creates responses and interrupts playback when the learner speaks. [Backend setup](../backend/README.md#api) describes overrides for the model, voice, and VAD. [OpenAI VAD guide](https://developers.openai.com/api/docs/guides/realtime-vad)
-- Sano Vaan keeps call state in memory and does not save audio, transcripts, or progress for this tab. The [Privacy screen](../src/app/AccountPages.tsx) explains when the live stream starts and stops.
+- Clinora keeps call state in memory and does not save audio, transcripts, or progress for this tab. The [Privacy screen](../src/app/AccountPages.tsx) explains when the live stream starts and stops.
 
 ## End and recover
 

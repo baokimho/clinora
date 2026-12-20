@@ -1,12 +1,16 @@
-# Sano Vaan backend
+# Clinora backend
 
 Use Node.js 24 LTS, npm, and PostgreSQL. Run the following commands from the repository root.
+
+## Existing installations
+
+Keep the existing `DATABASE_URL`, credentials, Compose project name, and PostgreSQL volume. An existing Compose installation should continue using its original project name (the default from `backend/compose.yaml` is `backend`, unless overridden). If recreating the container, supply its existing `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` from your local configuration. The new `clinora` defaults initialise fresh volumes only. Avoid assigning a new Compose project to an existing database or deleting its volume. Update the configured mail sender display name to Clinora. Users sign in again after the session cookie changes to `clinora.sid` (`__Host-clinora.sid` in production).
 
 ## Local setup
 
 1. Start PostgreSQL with `docker compose -f backend/compose.yaml up -d`. If you already run PostgreSQL, create a database and configure its connection URL instead. The Compose credentials are for local development.
 2. Copy `backend/.env.example` to `backend/.env`. On PowerShell, run `Copy-Item backend/.env.example backend/.env`. Set `DATABASE_URL` if needed, then replace the placeholder `SESSION_SECRET` with a random value. Generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
-3. Run `npm ci --prefix backend`, `npm run migrate --prefix backend`, then `npm run generate --prefix backend`. On a fresh database, migrations create users, sessions, completions, and reset tokens. Existing users sign in again after the beta migration.
+3. Run `npm ci --prefix backend`, `npm run migrate --prefix backend`, then `npm run generate --prefix backend`. On a fresh database, migrations create users, sessions, completions, and reset tokens. Existing installations keep their original migration history.
 4. Run `npm run dev --prefix backend` in one terminal. In a second terminal, run `npm ci` and `npm run dev`. Open the Vite address, usually `http://localhost:5173`.
 5. For the built frontend, run `npm run build` then `npm run preview` while the API is running. The default preview is `http://localhost:4173`.
 
@@ -18,7 +22,7 @@ Set `OPENAI_API_KEY` and `OPENAI_MODEL` in `backend/.env` to enable Conversation
 
 **Talk with AI** uses the same backend key and a separate Realtime model. Defaults are `OPENAI_REALTIME_MODEL=gpt-realtime-2.1`, `OPENAI_REALTIME_VOICE=marin`, and `OPENAI_REALTIME_VAD=semantic_vad` with low eagerness. Set `OPENAI_REALTIME_VAD=server_vad` for an acoustic VAD fallback with a one-second silence window. Open `/#/voice` on localhost or authorized HTTPS. Express sends the SDP offer and session configuration to OpenAI. The live microphone and AI audio stream between the browser and OpenAI over WebRTC.
 
-The API forwards the recording when a learner requests transcription. It sends the scenario and reviewed chat history to the Responses API and the character’s reply text to Chat Completions for audio, both with `store: false`. Sano Vaan saves completion separately from the active chat. Provider retention for requests and generated audio follows the [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data).
+The API forwards the recording when a learner requests transcription. It sends the scenario and reviewed chat history to the Responses API and the character’s reply text to Chat Completions for audio, both with `store: false`. Clinora saves completion separately from the active chat. Provider retention for requests and generated audio follows the [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data).
 
 | Method and route | Result |
 | --- | --- |
@@ -49,12 +53,6 @@ Reset links expire after 30 minutes. The database stores digests and credential 
 
 ## Checks
 
-Run `npm run build --prefix backend` before `npm test --prefix backend`. Use a dedicated PostgreSQL test database, a running API, and `MAIL_SINK_DIR`. From `backend/`, use `node --env-file=<file> --test` when using a separate environment file. Set `AUTH_TEST_URL` if the API uses a port other than 3001.
-
-Run `npm test` for frontend regression. For live account and recovery checks, set `AUTH_E2E=1` and `AUTH_MAIL_SINK` to the test inbox’s absolute path. For the local release set `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4180`. Browser tests create sample users. Restart the local test API between API and browser suites to reset its per-process limits.
-
-For the voice inbox browser tests, set `CONVERSATION_E2E=1` and run the local release against the test database. From `backend/`, launch it with `node --import ./test-support/openai-fixture.mjs dist/server.js` and set `OPENAI_API_KEY` and `OPENAI_MODEL` to placeholder values in that test process. The preload provides deterministic transcripts and replies and serves a demo WAV for generated audio. Use the normal start command outside tests.
-
-Set `VOICE_E2E=1` with the same fixture server to run the live voice browser tests through Express. Use the default semantic VAD configuration for this fixture. Without that flag the browser suite stubs the SDP exchange. Both modes simulate the browser peer, microphone, and Realtime events. Run `node --test test/voice.test.mjs` from `backend/` after building to test the route without PostgreSQL or external requests. For a live check, use the normal start command with an authorized API key, grant mic access, and follow [voice chat acceptance checks](../docs/voice-chat.md#acceptance-checks).
+See [testing](../docs/testing.md) for isolated databases, mail inboxes, provider fixtures, and browser flags. [Voice acceptance checks](../docs/voice-chat.md#acceptance-checks) also list pending real-device checks.
 
 Security references [OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html), [OWASP password recovery](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), and [Express production security](https://expressjs.com/en/advanced/best-practice-security.html).

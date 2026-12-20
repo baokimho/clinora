@@ -1,39 +1,29 @@
-# Finnish review for Pick up a delivery
+# Clinora pilot review
 
-Please review the lines below for natural spoken Finnish at A1–A2 level. Check that the learner can distinguish the vocabulary example at entrance A from the courier’s meeting point at entrance B. Mark each line approved or suggest a replacement. For each recording you provide, note its filename and whether it replaces a demo or fills a gap.
+Status pending. No interviews, approvals or pilot results are claimed. Keep [delivery review](docs/delivery-review.md) separate.
 
-## Lesson text
+## Before inviting students
 
-| Used in | Finnish | English | Review |
-| --- | --- | --- | --- |
-| Vocabulary | **ovi** | door | Pending |
-| Vocabulary | **B-ovella** | at entrance B | Pending |
-| Vocabulary, hint and recap | **tulen alas** | I’ll come downstairs | Pending |
-| Vocabulary example for *ovi* | Mä oon A-ovella. | I’m at entrance A. | Pending |
-| Courier opening and Vocabulary example for *B-ovella* | Moi! Mä oon B-ovella. Pääsetkö alas? | Hi! I’m at entrance B. Can you come down? | Pending |
-| Inbox model reply | Joo, tulen alas. | Yes, I’ll come downstairs. | Pending |
-| Listen & Speak model | Anteeksi, A- vai B-ovella? | Sorry, are you at entrance A or B? | Pending |
+| Review | Evidence to record | Status |
+| --- | --- | --- |
+| Finnish teacher | Review every [line](docs/pain-location.md), gloss, spoken variant, recording and accepted paraphrase. | Pending |
+| Nurse | Check region boundaries, indicated location and fictional conversation for ambiguity. | Pending |
+| Asset owner | Record asset source, version, commercial rights, modification and web redistribution terms, attribution. | Pending |
+| Engineering | Check phone load time, 2D fallback, keyboard access, denied microphone, reload, duplicate saves and provider cost. | Pending |
 
-## Live Conversation samples to review
+Record reviewer, date, content revision, corrections and decision before release. Retest changed clips with their transcript.
 
-Live model run pending. Add the exact reply, returned objective status and response time after each case. In the recorded cases, review the recognition against the actual learner recording and check that generated courier audio matches its caption. Review the naturalness and level of each reply, the location it gives, and whether the conversation stops at the right time.
+## Interview and observation
 
-| Learner message | Expected outcome | Live reply | Returned status | Response time |
-| --- | --- | --- | --- | --- |
-| Anteeksi, A- vai B-ovella? | Confirms entrance B and continues | Pending | Pending | Pending |
-| Tavataan A-ovella | Corrects the meeting point to B and continues | Pending | Pending | Pending |
-| En pääse alas nyt | Acknowledges the learner cannot come down yet and continues | Pending | Pending | Pending |
-| “Joo, mä tuun alas” after the courier has confirmed B | Confirms the meeting and opens the **Entrance B** recap | Pending | Pending | Pending |
+Ask eight students to describe a recent moment when they understood only part of a sentence. What did they hear? What did they want to say? How did they recover? Ask them to omit names and patient details. Categorise answers before showing the prototype.
 
-## Recording status
+Use anonymous participant codes for five mobile trials. Record first region, replays, hints, confirmation outcome, completion, 24-hour first answer and return during the trial week. Leave missing follow-ups marked missing. Report counts against all five, with assistance separate.
 
-| Line | Asset in `public/audio/delivery-door-b/` | Current status | Native review / replacement |
-| --- | --- | --- | --- |
-| Mä oon A-ovella. | `example-entrance-a.wav` | Demo voice | Pending |
-| Moi! Mä oon B-ovella. Pääsetkö alas? | `opening.wav` | Demo voice | Pending |
-| Anteeksi, A- vai B-ovella? | `model-entrance-question.wav` | Demo voice | Pending |
-| Joo, tulen alas. | `model-coming-down.wav` | Demo voice | Pending |
-| tulen alas | — | Missing, text only | Pending recording |
-| B-ovella, kadun puolella. (Scripted call) | `reply.wav` | Demo voice | Pending if used in pilot |
+| Decision | Observed | Next action |
+| --- | --- | --- |
+| Repeated need in at least 4 of 8 interviews | Pending | Select or revise topic |
+| At least 4 of 5 complete unaided | Pending | Fix the step causing errors |
+| At least 3 of 5 identify the new prompt correctly after 24 hours | Pending | Revise review and retest |
+| Week-one returns and AI spend per completed attempt | Pending | Decide whether to expand |
 
-Vocabulary plays full-sentence examples for *ovi* and *B-ovella*. The inbox uses the authored opening and model clips and adds generated audio to live courier replies.
+These are proposed decision criteria for the language-learning pilot. If another repeated communication obstacle dominates interviews, revise the topic before investing in the Atlas. During the one-week trial, offer a choice of next lesson and record actual returns, interest in specific paid lessons, and payments separately. Include phone performance and AI spend per completed attempt in any expansion or pricing decision.
