@@ -1,12 +1,12 @@
 # Clinora · Kế hoạch triển khai Phase 0–9
 
-**Learn. Practice. Care.** · Bản 1.0 · 21/12/2026 · Mốc đối chiếu `D:\clinora` · `main@dc04f01`
+**Learn. Practice. Care.** · Cập nhật Atlas toàn thân · 21/12/2026 · Mốc đối chiếu `main@fb638e2` · Mốc kế hoạch gốc `main@dc04f01`
 
-Dành cho Kim và agent phát triển. 54 đầu việc. Phase 0 có bằng chứng lịch sử. Phase 1–9 là đề xuất triển khai chi tiết theo ROADMAP.md. Chưa có kết quả phỏng vấn, phê duyệt, đo thiết bị hay số liệu pilot nào được điền sẵn. Các mã việc dùng để theo dõi, không thay thế mã lesson.
+Dành cho Kim và agent phát triển. 54 đầu việc theo [roadmap](../ROADMAP.md). Mã việc dùng để theo dõi tiến độ, tách riêng mã lesson. Đã xong 00, 01, 10, 13, 14 (chỉ cho phát triển và thử nội bộ). Task 11 sẵn sàng. Task 15 đang thực hiện. Đã hoàn thành bước kiểm kê 15.1, chưa bắt đầu 15.2. Chưa có kết quả phỏng vấn, duyệt nội dung pilot, export hay benchmark.
 
 ## Cách bắt đầu trong buổi đầu tiên
 
-1. Đọc điều kiện của mã 10 để chuẩn bị phỏng vấn và mã 13 để khảo sát mô hình. Hai việc độc lập, chưa cần cài package. Nếu có bản **Clinora_Tracker.html** riêng, có thể dùng mục **Có thể làm** để lọc việc.
+1. Đọc điều kiện của mã 11 để phỏng vấn hoặc mục 15 để tiếp tục nhánh kỹ thuật khi được giao. Đối chiếu mô tả và tiêu chí với kế hoạch này nếu tracker riêng còn hiển thị phạm vi cũ.
 2. Sau mỗi việc, ghi bằng chứng và trạng thái. Nếu dùng tracker, xuất JSON dự phòng để nhập lại khi đổi máy hoặc di chuyển file. Đừng ghi dữ liệu nhận diện học viên, bệnh nhân hoặc khóa API.
 3. Chọn một việc đã đủ phụ thuộc. Giao agent đúng một mã bằng mẫu ở cuối. Người thật phụ trách phỏng vấn, quyền sử dụng, duyệt nội dung và quyết định sản phẩm.
 4. Khi mục tiêu thử nghiệm không đạt, ghi trạng thái Chờ và lý do. Không đánh dấu hoàn thành để mở việc sau. Nếu một điều kiện cũ mất hiệu lực, mở lại việc đó và rà soát các việc phụ thuộc.
@@ -16,8 +16,8 @@ Dành cho Kim và agent phát triển. 54 đầu việc. Phase 0 có bằng ch�
 | Phase | Trọng tâm | Các mã | Kết quả cần có |
 |---|---|---|---|
 | 0 | Nền tảng Clinora | 00, 01 | Giữ nguyên các URL, lịch sử tiến độ và beta cũ. Không áp dụng lại patch. |
-| 1 | Xác thực nhu cầu và tính khả thi | 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 1G | Chỉ triển khai 3D khi có bằng chứng nhu cầu, quyền dùng và hiệu năng. Nếu chưa đủ, giữ bản thử 2D và ghi lý do. |
-| 2 | Anatomy Atlas foundation | 20, 21, 22, 23, 24, 25 | Năm vùng dùng chung kết quả trên 3D, 2D và bàn phím. Chưa mở rộng toàn thân. |
+| 1 | Xác thực nhu cầu và tính khả thi | 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 1G | Thử kỹ thuật 3D toàn thân riêng và thử bài 2D với học viên. Dùng cả hai nhánh để quyết định tích hợp ở 1G. |
+| 2 | Anatomy Atlas foundation | 20, 21, 22, 23, 24, 25 | Nền tảng toàn thân, bật các lớp đạt điều kiện và cho cùng kết quả trên 3D, 2D và bàn phím với từng đích học đã duyệt. |
 | 3 | Từ vựng, audio và lưu cụm | 30, 31, 32, 33, 34, 35 | Chọn vùng, học từ, nghe và lưu đúng nguồn sau reload. Chưa xây thuật toán ôn tổng quát. |
 | 4 | Hoạt động tương tác | 40, 41, 42, 43, 44 | Bốn chế độ hoạt động với nhiều bản ghi. Đo lần đầu riêng với kết quả cuối. |
 | 5 | Virtual Hospital | 50, 51, 52, 53 | Một phòng bệnh 2D dùng được và phòng thử thứ hai chạy bằng dữ liệu. |
@@ -26,9 +26,9 @@ Dành cho Kim và agent phát triển. 54 đầu việc. Phase 0 có bằng ch�
 | 8 | Pilot tích hợp và tinh chỉnh MVP | 80, 81, 82, 83, 84 | Ra quyết định phát hành, chỉnh tiếp hoặc thu hẹp. Không tuyên bố hiệu quả lâm sàng. |
 | 9 | Mở rộng theo nhu cầu | 90, 91, 92, 93, 94 | Mỗi module qua một vòng đo riêng trước khi mở rộng tiếp. |
 
-**Luồng chính** đi từ 10 đến 12, qua 16–19. Nhánh 13–15 chạy riêng, gặp nhánh học viên tại 1G. Sau 35 có thể chuẩn bị 70–72. Sau 44 có thể làm phòng bệnh và hội thoại độc lập. Mã 73 ghép các nhánh. Một người làm một mình nên theo thứ tự phase để giảm chuyển ngữ cảnh. Số thứ tự không phải thời lượng.
+**Luồng chính** đi từ 10 đến 12, qua 16–19. Nhánh 13–15 chạy riêng, gặp nhánh học viên tại 1G. Sau 35 có thể chuẩn bị 70–72. Sau 44 có thể làm phòng bệnh và hội thoại độc lập khi được ưu tiên lại. Mã 73 vẫn cần 72, 44, 53 và 64. Việc tạm hoãn Phase 5–6 có thể chặn 73, 74 và Phase 8. Giữ nguyên các phụ thuộc và phạm vi Phase 8 trong khi chờ quyết định sản phẩm. Số thứ tự không phải thời lượng.
 
-**Phân biệt mức ưu tiên và giai đoạn.** P0 gồm Atlas, Virtual Hospital, Patient Simulator, My Vocabulary. P1–P3 là nhóm tính năng tương lai thuộc Phase 9. Không dùng P1 để gọi Phase 1. Không xây toàn thân, hàng chục vật dụng hay mười ca ngay trong vòng xác thực.
+**Ưu tiên hiện tại.** Atlas toàn thân là nền tảng, tiếp đến là chọn cấu trúc, từ vựng, audio và ví dụ, hoạt động học, My Vocabulary và lịch ôn. Tạm hoãn phát triển AI Voice, AI Conversation, Virtual Hospital, Patient Simulator và các module ngoài Atlas. Giữ beta hiện có. P1–P3 là nhóm tính năng tương lai thuộc Phase 9.
 
 ## Quy ước hạn chế thay đổi dây chuyền
 
@@ -78,13 +78,15 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 
 #### 10 · Lập hồ sơ khảo sát
 
-- [ ] Kim · Cần 01.
+- [x] Kim · Cần 01.
+- **Bằng chứng.** Hồ sơ `Clinora_Task10.md` được ghi trong JSON tiến độ, gồm mã S01–S08, lời mời tự nguyện, xác nhận đồng ý, năm câu hỏi và bảng từ chối. Chưa phỏng vấn.
 - **Thực hiện.** Tạo bảng mã S01–S08. Ghi giai đoạn thực tập, mức tiếng tự nhận, khó khăn và cách xử lý. Chuẩn bị lời mời tự nguyện, không thu thông tin bệnh nhân.
 - **Nghiệm thu.** Có tám dòng trống, kịch bản hỏi thống nhất và chỗ ghi trường hợp từ chối. Chưa điền kết quả giả.
 
 #### 11 · Phỏng vấn tám sinh viên
 
 - [ ] Kim · Cần 10.
+- **Trạng thái.** Sẵn sàng.
 - **Thực hiện.** Hỏi lần gần nhất nghe không trọn câu, phần họ hiểu, điều họ muốn nói và cách xoay xở. Hỏi mở trước khi giới thiệu Atlas. Mỗi người chỉ tính một lần cho mỗi chủ đề.
 - **Nghiệm thu.** Có tám cuộc hợp lệ, ghi chú ẩn danh và bảng đếm theo người. Tách khó nghe, thiếu từ, phản xạ và viết ghi chú.
 
@@ -96,27 +98,39 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 
 #### 13 · Lập danh sách nguồn 3D
 
-- [ ] Kim · Cần 01.
-- **Thực hiện.** Đánh giá từng phiên bản cụ thể theo vùng chi dưới, cấu trúc mesh, tên giải phẫu, định dạng, kích thước tải và chi phí. Chưa nhập model vào repo.
+- [x] Kim · Cần 01.
+- **Bằng chứng.** JSON tiến độ dẫn `Clinora_Task13.md` ngày 21/12/2026, có bốn nguồn, năm gói, URL và mục chưa xác minh. Khảo sát ban đầu tập trung vào chi dưới.
+- **Thực hiện.** Đánh giá phiên bản cụ thể theo phạm vi giải phẫu, cấu trúc mesh, tên giải phẫu, định dạng, kích thước tải và chi phí. Giữ model ngoài Git.
 - **Nghiệm thu.** Có bảng so sánh kèm URL gốc, ngày xem và các tiêu chí chưa rõ. Không đồng nhất quyền xem với quyền phân phối.
 
 #### 14 · Kiểm tra quyền từng tài sản
 
-- [ ] Kim · Cần 13.
+- [x] Kim · Cần 13.
+- **Bằng chứng.** Kim chọn Z-Anatomy 1.0 cho phát triển và thử cô lập nội bộ, chấp nhận ghi công và ShareAlike khi áp dụng. Xem [phạm vi và chứng cứ giấy phép](atlas-asset-pipeline.md#license-and-release-boundary). Kiểm tra nguồn của từng thành phần khi mở rộng ngoài chi dưới. Quyền phân phối công khai còn chờ xác minh.
 - **Thực hiện.** Đọc điều khoản cho thương mại, sửa đổi, tối ưu, phân phối mesh qua web, ghi công và điều kiện chia sẻ. Lưu nguồn, phiên bản, bằng chứng và người xác minh.
 - **Nghiệm thu.** Phân loại được dùng, chờ xác minh hoặc loại. Chỉ dùng tài sản được phép ở đúng phạm vi, kể cả khi test. Chưa đủ quyền thì dừng nhánh 3D.
 
-#### 15 · Đo mô hình trên điện thoại
+#### 15 · Full-Body 3D Technical Feasibility
 
 - [ ] Dev · Cần 14.
-- **Thực hiện.** Dùng bản thử cô lập với model hợp lệ. Chọn máy yếu và máy phổ biến, cố định mạng. Ghi trước giới hạn chấp nhận. Đo tải lạnh, tương tác, FPS khi xoay, bộ nhớ và thoát/vào lại.
-- **Nghiệm thu.** Có log theo máy, trình duyệt, phiên bản model, kết quả ba lần và quyết định. Ghi N/A nếu không đo được. Máy giả lập chỉ là kiểm tra bổ sung.
+- **Trạng thái.** Đã hoàn thành 15.1. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng bảy nhóm, phiên bản nguồn và SHA-256 trước/sau. Chưa bắt đầu 15.2, chưa có GLB hay benchmark.
+- **Phạm vi.** Thử nội bộ toàn thân đa lớp trước 1G, giữ nguyên Blender gốc. Năm vùng chi dưới thuộc giả thuyết nội dung ở nhánh học viên. Năm bước dưới đây thuộc cùng Task 15.
+
+| Bước | Thực hiện và bằng chứng cần lưu |
+|---|---|
+| 15.1 · Full Model Inspection | Đọc bằng Blender Python và tắt tự chạy mã nhúng. Kiểm kê scene, cây collection, object, mesh, đỉnh, polygon, tam giác, vật liệu, texture, modifier, mesh dùng chung, transform phản chiếu, scale âm, curve, phụ thuộc ngoài và quan hệ lớp. Ghi giới hạn số liệu đã đánh giá, rủi ro export, phiên bản và SHA-256 nguồn trước/sau. |
+| 15.2 · Full-body Asset Processing | Thử pipeline GLB toàn thân với bề mặt và bộ xương trước. So kết quả nhập lại về hệ tọa độ, tỷ lệ, mốc, ranh giới và khả năng chọn độc lập. Mở rộng sang các lớp còn lại sau khi kiểm tra từng lớp. Lưu baseline hình học và kích thước tệp trước tối ưu, rồi so sánh. Theo [quy trình tài sản](atlas-asset-pipeline.md). |
+| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript và Vite riêng. Đánh giá tương thích Three.js và React Three Fiber. Thử render toàn thân, xoay, zoom, pan, reset camera, bật nhiều lớp, chọn và highlight bằng chuột hoặc cảm ứng. Kiểm tra căn chỉnh. Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. |
+| 15.4 · Performance Instrumentation | Đo kích thước tệp, byte thực truyền, tải lạnh và tải ấm, thời gian đến khi tương tác được, FPS, phân bố frame time, tam giác, draw calls, độ trễ chọn, bộ nhớ nếu đo được và giải phóng tài nguyên. Ghi phương pháp, cấu hình và giới hạn đo. |
+| 15.5 · Benchmark and Evaluation | Thử một lớp, nhiều lớp, tất cả lớp khả dụng, zoom gần, bật/tắt lặp lại và năm vòng đóng/mở. Đo MSI GF63 Thin 11UC, điện thoại phổ biến và điện thoại yếu hơn. Giữ ít nhất ba lượt mỗi cấu hình trên từng máy. So trước/sau tối ưu khi có. |
+
+- **Nghiệm thu.** Có báo cáo theo từng máy và tổ hợp lớp, ngưỡng ghi trước, log từng lượt và N/A có lý do. Đề xuất lớp đủ điều kiện, cần giảm tải hoặc cần 2D. Dùng [giao thức đo](atlas-performance.md). Bằng chứng kỹ thuật không thay thế khảo sát nhu cầu, kết quả học hoặc đánh giá thương mại.
 
 #### 16 · Chốt dữ liệu mẫu
 
 - [ ] Nội dung · Cần 12.
-- **Thực hiện.** Đọc docs/pain-location.md. Tạo bản nháp 5 vùng, 3 câu nghe, 1 lượt xác nhận. Tách câu dành riêng sau 24 giờ. Kiểm tra UTF-8 và các ký tự ä, ö.
-- **Nghiệm thu.** Bảng ghép vùng → cụm → clip → câu đích có revision. Không trùng vùng ngay dưới gối với đầu gối.
+- **Thực hiện.** Nếu Task 12 chọn vị trí đau, dùng [bản nháp](pain-location.md) gồm 5 vùng, 3 câu nghe và 1 lượt xác nhận. Tách câu dành riêng sau 24 giờ. Kiểm tra UTF-8 và các ký tự ä, ö.
+- **Nghiệm thu.** Bảng ghép vùng, cụm, clip và câu đích có revision. Với bài vị trí đau, không trùng vùng ngay dưới gối với đầu gối. Nếu đổi chủ đề, cập nhật nội dung và tiêu chí liên quan theo 12.
 
 #### 17 · Làm thử luồng 2D
 
@@ -136,23 +150,23 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 - **Thực hiện.** Quan sát năm lượt trên điện thoại, không gợi đáp án. Hẹn lại sau 24 giờ với prompt khác. So với ngưỡng 4/5 tự hoàn thành và 3/5 chọn đúng lần đầu khi ôn.
 - **Nghiệm thu.** Lưu mẫu số, số vắng, lỗi UX và quyết định tiếp tục, sửa rồi thử lại hoặc dừng.
 
-#### 1G · Quyết định có làm 3D
+#### 1G · Quyết định tích hợp 3D
 
 - [ ] Kim · Cần 15, 19.
-- **Thực hiện.** Ghép 12, 14, 15 và 19. Nếu 3D chưa đủ quyền hoặc máy yếu không đáp ứng, tiếp tục cải thiện 2D và giữ bước này ở trạng thái chờ. Nếu nhu cầu đổi, đánh giá lại roadmap.
-- **Nghiệm thu.** Chỉ đánh dấu xong khi quyết định cho phép 3D cho vùng đã chọn, kèm phạm vi, bằng chứng và cách quay về 2D.
+- **Thực hiện.** Ghép 12, 14, 15 và 19. Xét quyền theo thành phần, lớp đủ điều kiện, thiết bị và đích học đã duyệt. Nếu cấu hình phục vụ bài học chưa đạt hoặc chưa đủ quyền, tiếp tục cải thiện 2D và giữ 1G chờ. Nếu nhu cầu đổi, đánh giá lại nội dung và roadmap.
+- **Nghiệm thu.** Ghi quyết định cho phép tích hợp nền tảng toàn thân cùng phạm vi lớp, thiết bị, đích học, bằng chứng và cách quay về 2D trước khi mở 20.
 
-**Chốt Phase 1.** Chỉ triển khai 3D khi có bằng chứng nhu cầu, quyền dùng và hiệu năng. Nếu chưa đủ, giữ bản thử 2D và ghi lý do.
+**Chốt Phase 1.** Task 15 được thử cô lập trong phạm vi nội bộ. Tích hợp sản phẩm cần quyết định 1G dựa trên nhu cầu, quyền dùng và hiệu năng. Nếu chưa đủ, giữ bản thử 2D và ghi lý do.
 
 ### Phase 2 · Anatomy Atlas foundation
 
-**Điều kiện vào.** Quyết định 1G cho phép thử 3D chi dưới. Đọc docs/anatomy-atlas.md và docs/content-model.md.
+**Điều kiện vào.** 1G cho phép tích hợp nền tảng Atlas toàn thân với các lớp, thiết bị và đích học đã duyệt. Đọc [Atlas](anatomy-atlas.md) và [mô hình nội dung](content-model.md).
 
 #### 20 · Khóa quy ước định danh
 
 - [ ] Dev · Cần 1G.
-- **Thực hiện.** Tách regionId khỏi node GLB, tọa độ, nhãn và từ. Quy định parent, bên cơ thể nếu cần, revision tài sản và bảng ánh xạ. Kiểm tra ID thiếu, trùng và node không có đích.
-- **Nghiệm thu.** Đổi tên node và cập nhật mapping không đổi ID học. Có fixture hợp lệ và fixture cố ý sai.
+- **Thực hiện.** Dùng ID giải phẫu ổn định cho cấu trúc và vùng. Quy định phân cấp, bên cơ thể và ánh xạ theo revision. Hỗ trợ một cấu trúc gồm nhiều mesh và chọn độc lập khi dùng chung hình học. Kiểm tra ID thiếu, trùng và node không có đích.
+- **Nghiệm thu.** Đổi tên node hoặc thay asset và cập nhật mapping vẫn giữ ID học. Có fixture hợp lệ và fixture cố ý sai.
 
 #### 21 · Tách điểm vào Atlas
 
@@ -163,14 +177,14 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 22 · Render một cảnh
 
 - [ ] Dev · Cần 21.
-- **Thực hiện.** Thử Three.js và React Three Fiber với Vite hiện có sau khi kiểm tra tương thích. Nạp GLB theo nhu cầu. Cung cấp loading, lỗi, thử lại và đường chuyển 2D.
-- **Nghiệm thu.** Hiện đúng chi dưới trên desktop và máy thật. Tải hỏng, thiết bị thiếu WebGL hoặc mất context có lối ra.
+- **Thực hiện.** Dùng kết quả tương thích ở 15 để chọn renderer với Vite hiện có. Nạp lớp toàn thân đã duyệt theo nhu cầu. Cung cấp trạng thái tải, lỗi, thử lại và đường chuyển 2D.
+- **Nghiệm thu.** Các lớp được bật khớp hệ tọa độ trên desktop và điện thoại thật. Tải hỏng, thiết bị thiếu WebGL hoặc mất context có lối ra.
 
 #### 23 · Điều khiển và chọn vùng
 
 - [ ] Dev · Cần 22.
 - **Thực hiện.** Thêm xoay, zoom, pan, reset camera, phân biệt kéo và chạm, chọn lại và bỏ chọn. Chỉ bật lớp đã có dữ liệu duyệt. Tránh bắt chọn lớp bị ẩn.
-- **Nghiệm thu.** Năm vùng bấm chính xác. Chạm sát biên, kéo rồi thả, đổi lớp và resize không chọn nhầm hoặc giữ vùng vô hiệu.
+- **Nghiệm thu.** Chọn chính xác từng đích học đã duyệt. Chạm sát biên, kéo rồi thả, đổi lớp và resize không chọn nhầm hoặc giữ vùng vô hiệu.
 
 #### 24 · Đồng bộ ba đường truy cập
 
@@ -184,7 +198,7 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 - **Thực hiện.** Hủy tải muộn khi thoát. Giải phóng tài nguyên do cảnh sở hữu, listener và vòng render. So sánh 5 lần vào/ra với log 15. Kiểm tra 360 px, 430 px và desktop.
 - **Nghiệm thu.** Có báo cáo trước/sau, không còn scene chạy nền hay tăng bộ nhớ liên tục đã biết. Nếu vượt ngưỡng, tối ưu asset hoặc quay về 2D.
 
-**Chốt Phase 2.** Năm vùng dùng chung kết quả trên 3D, 2D và bàn phím. Chưa mở rộng toàn thân.
+**Chốt Phase 2.** Nền tảng hỗ trợ toàn thân. Các lớp được bật theo quyết định 1G. Mỗi đích học đã duyệt có kết quả tương đương trên 3D, 2D và bàn phím.
 
 ### Phase 3 · Từ vựng, audio và lưu cụm
 
@@ -193,7 +207,7 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 30 · Chuẩn hóa từ và câu
 
 - [ ] Nội dung · Cần 25.
-- **Thực hiện.** Khai báo entryId, revision, language tag, lemma hoặc cụm, dạng biến đổi, giải nghĩa tiếng Anh, ví dụ, clip và nguồn. Liên kết nhiều từ với một vùng qua ID.
+- **Thực hiện.** Khai báo entryId, revision, language tag, lemma hoặc cụm, dạng biến đổi, giải nghĩa tiếng Anh, ví dụ, clip và nguồn. Liên kết thuật ngữ Latin đã duyệt khi có. Liên kết nhiều từ với một cấu trúc qua ID.
 - **Nghiệm thu.** polvi, polvessa và polven alapuolella có ngữ cảnh riêng. Không lấy nhãn làm khóa. Fixture lỗi tham chiếu bị phát hiện.
 
 #### 31 · Dựng thẻ từ
@@ -260,11 +274,13 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 
 - [ ] QA · Cần 43.
 - **Thực hiện.** Ghép hoạt động qua LessonRoom. Kiểm tra URL, Back, focus, reload, lưu thất bại và bài demo cũ. Tách hoàn thành nhận biết khỏi xác nhận hội thoại.
-- **Nghiệm thu.** Đúng vùng chưa đủ hoàn thành bài giao tiếp. Kịch bản tạm được đánh dấu rõ. Các bài cũ vẫn giữ ID.
+- **Nghiệm thu.** Đúng vùng chưa đủ hoàn thành bài giao tiếp. Kịch bản tạm được đánh dấu rõ. Các bài cũ vẫn giữ ID. Luồng Atlas cốt lõi chạy khi thiếu khóa AI và không gọi API AI trả phí.
 
 **Chốt Phase 4.** Bốn chế độ hoạt động với nhiều bản ghi. Đo lần đầu riêng với kết quả cuối.
 
 ### Phase 5 · Virtual Hospital
+
+**Trạng thái.** Tạm hoãn phát triển, chờ xét lại ưu tiên.
 
 **Điều kiện vào.** Có hợp đồng chọn mục và nguồn từ vựng. Đọc docs/virtual-hospital.md.
 
@@ -295,6 +311,8 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 **Chốt Phase 5.** Một phòng bệnh 2D dùng được và phòng thử thứ hai chạy bằng dữ liệu.
 
 ### Phase 6 · Patient Simulator
+
+**Trạng thái.** Tạm hoãn phát triển, chờ xét lại ưu tiên.
 
 **Điều kiện vào.** Cần Phase 3–4, kịch bản duyệt và fixture giọng nói. Không cần đợi phòng bệnh nếu kịch bản độc lập.
 
@@ -476,8 +494,7 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 ### Phiếu tài sản và hiệu năng
 
 - Asset, phiên bản, URL, tác giả, ngày truy cập, điều khoản, quyền thương mại, sửa đổi, phát qua web, ghi công, phụ thuộc kèm theo, bằng chứng, người kiểm tra, kết luận.
-- Ghi ngưỡng **trước** khi đo cho từng nhóm máy. Tải lạnh đến lúc chọn vùng đầu tiên, kích thước truyền, thời gian chạm đến highlight, FPS khi xoay, bộ nhớ trước/sau năm lần ra vào. Ghi từng lần thay vì chỉ lấy lần tốt nhất.
-- Cùng thiết bị, trình duyệt, mạng và góc máy, đo ít nhất ba lần theo đề xuất. Ghi rõ cách đo, giới hạn công cụ và giá trị thiếu. Nếu bản tối ưu sai ranh giới vùng thì loại dù FPS cao.
+- Dùng [giao thức và phiếu benchmark Atlas](atlas-performance.md) cho cấu hình, ngưỡng trước khi đo, log và kết luận.
 
 ### Mẫu quyết định và bàn giao
 

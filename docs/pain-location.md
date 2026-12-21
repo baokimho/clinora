@@ -1,6 +1,6 @@
 # Where does it hurt?
 
-**Status** Proposed validation scenario and draft A2–B1 content for review. Use a fictional speaker, a single visible leg and five non-overlapping targets. Suggested region IDs are `thigh`, `knee`, `below-knee`, `ankle` and `foot`. The area immediately below the knee needs a distinct hit target.
+**Status** Proposed 2D learning validation scenario and draft A2–B1 content for review. Interviews determine whether to use it. For this exercise, use a fictional speaker, a single visible leg and five non-overlapping targets. Suggested region IDs are `thigh`, `knee`, `below-knee`, `ankle` and `foot`. The area immediately below the knee needs a distinct hit target. The [Atlas technical experiment](anatomy-atlas.md) covers full-body geometry independently.
 
 ## Explore and listen
 

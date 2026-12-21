@@ -24,3 +24,10 @@ Run the standalone backend type check from `backend/` with `npm exec -- tsc --no
 - With no test API, `npm test` starts Vite preview. Account and full-stack cases skip, while most shell, lesson, conversation recovery, and simulated WebRTC paths run.
 
 Check Clinora titles and account surfaces, legacy guest storage on reload, existing routes and progress IDs, auth restoration and recovery, keyboard focus, narrow-phone layouts, playback, microphone teardown, retry, and [voice events](voice-chat.md#acceptance-checks). Validate local Markdown links and run `git diff --check` before committing. Track human and device review separately in [pilot review](../PILOT-REVIEW.md).
+
+## Atlas verification
+
+- For Task 15, use the isolated viewer, [asset validation checks](atlas-asset-pipeline.md#export-and-reimport-checks), and [benchmark protocol](atlas-performance.md). Record desktop and real-phone evidence separately from learning trials.
+- For an integrated Atlas, exercise mouse, keyboard, and touch on desktop, tablet, and narrow phones. Check equivalent 3D, 2D, and list outcomes for approved targets, hidden labels, focus restoration, failed loads, and resource cleanup after exit.
+- Verify core Atlas viewing, reviewed pronunciation, and learning feedback with `OPENAI_API_KEY` unset and no paid provider calls. Exercise existing AI features independently with their fixtures when affected.
+- For roadmap edits, compare task IDs, dependency edges, recorded statuses, and preserved evidence against the prior plan and approved progress record. Review revised local links and check the working tree for unrelated changes.

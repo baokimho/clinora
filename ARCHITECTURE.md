@@ -1,6 +1,6 @@
 # Clinora Architecture
 
-Clinora is a mobile-first web app built with React, TypeScript, and Vite. [design.md](design.md) describes the learner experience. [ROADMAP.md](ROADMAP.md) sets the implementation scope.
+Clinora’s web beta uses React, TypeScript, and Vite. Planned Atlas development targets desktop web first, with responsive tablet and mobile web. Native Android and iOS are deferred. [Design](design.md) describes interaction requirements. [Roadmap](ROADMAP.md) sets implementation scope.
 
 ## Current beta
 
@@ -45,7 +45,7 @@ Keep the React/Vite frontend and Express/Prisma/PostgreSQL API as one deployable
 | Learning content | Published versions of lessons, prompts, facts, and objectives. |
 | Languages and professions | Curriculum selection by locale, proficiency, and profession. Rendering receives content and language metadata. |
 | Vocabulary | Lexical entries, inflections, contextual examples, and links to source content. |
-| Anatomical structures and environments | Stable region and object IDs mapped by versioned 3D or 2D geometry. |
+| Anatomical structures and environments | Stable structure, region, and object IDs linked to versioned 3D nodes or 2D selection targets. |
 | Learning activities | Typed inputs, learner interactions, and observable outcomes. |
 | Conversations | Fictional scenario facts, turns, and evidence of the communication goal. |
 | Audio | Reviewed assets, playback, and transient recording and transcription. |
@@ -55,7 +55,16 @@ Keep the React/Vite frontend and Express/Prisma/PostgreSQL API as one deployable
 
 See [content model](docs/content-model.md) for stable relationships. Reuse App, LessonRoom, and existing activity contracts where they fit. Add contracts alongside concrete learning flows. Validate references at publication and keep model node IDs separate from learning and vocabulary IDs.
 
-Evaluate Three.js, React Three Fiber, and GLB/glTF for Atlas. Measure optimized and lazy-loaded assets on target mobile devices and retain an equivalent accessible 2D path. Evaluate FSRS for review after collecting retention evidence. These technologies are candidates for future evaluation.
+### Planned Atlas architecture
+
+- Support full-body, simultaneous anatomical layers from the feasibility stage. Approved learning targets determine the published vocabulary and activities. Preserve equivalent accessible 2D and keyboard selection for those targets.
+- Keep anatomy IDs independent of Blender object names, mesh names, and indices. Preserve anatomical hierarchy and laterality. Version mappings to support multiple meshes per structure, shared geometry with independently selectable placements, and replacement assets. Use common coordinates, scale, and alignment across layers.
+- Keep learning content and business logic outside geometry. Treat GLB/glTF as an experimental delivery format. A file can contain multiple structures. Keep loaders and mappings independent of the source dataset.
+- Render on the learner’s device. Use local assets in development. Production object storage and CDN delivery are options, including Cloudflare R2. Use PostgreSQL for application metadata, mappings, vocabulary, and learning data when needed. Keep binary models outside PostgreSQL.
+- Evaluate Three.js and React Three Fiber for compatibility and feasibility. Decide packaging, renderer, database schema, and delivery infrastructure after the relevant evidence. See the [asset pipeline](docs/atlas-asset-pipeline.md) and [benchmark protocol](docs/atlas-performance.md).
+- Keep the Task 15 prototype independent of the main shell, authentication, database, lessons, and AI. Task 1G gates product integration. Core Atlas viewing and learning must operate without paid AI or an OpenAI API key. Use reviewed audio, text, and content-defined feedback. Existing provider integrations operate independently.
+
+Evaluate FSRS for review after collecting retention evidence.
 
 ## Brand transition
 

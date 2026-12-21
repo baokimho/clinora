@@ -1,6 +1,6 @@
 # My Vocabulary
 
-**Status** Planned P0.
+**Status** Planned in the [Atlas learning sequence](../ROADMAP.md).
 
 Save words, expressions, and contextual sentences from Atlas, room activities, and scenarios. Preserve references to the source revision, language, form, model audio, and context so a learner can return to the original activity. Provide personal collections and reviewed model audio playback.
 

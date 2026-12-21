@@ -1,23 +1,25 @@
 # Clinora product
 
-Clinora teaches the language healthcare professionals and students need to understand and communicate at work. The learning experience combines anatomical exploration, contextual vocabulary, listening comprehension, speaking and pronunciation practice, simulated patients, workplace communication, clinical documentation practice, and long-term vocabulary retention.
+**Clinora — Learn. Practice. Care.** The Full-Body Interactive 3D Anatomy Atlas is the core product foundation and highest development priority. Learners will explore anatomical structures, connect them to professional language, and practise that language in context.
 
 Start with international nursing students in Finland at A2–B1 preparing for clinical placements. A learner may recognise *polvi* in isolation and miss *polven alapuolella* in speech. The first [validation scenario](pain-location.md) tests whether hearing, locating, and confirming a phrase together help next-day recall. [Pilot review](../PILOT-REVIEW.md) defines proposed research criteria.
 
-Practical nurses, physiotherapists, international doctors, and other healthcare professionals are potential future audiences. Swedish, German, and Norwegian are candidates for language expansion. Nursing, Finnish, and the lower limb are pilot content choices. The [content model](content-model.md) defines reusable references for later content.
+Practical nurses, physiotherapists, international doctors, and other healthcare professionals are potential future audiences. Swedish, German, and Norwegian are candidates for language expansion. The [content model](content-model.md) supports future languages, professions, and proficiency levels. The five lower-limb targets are a proposed learning experiment contingent on interviews. Full-body technical feasibility proceeds independently.
 
-## Proposed scope
+## Planned scope
 
-| Priority | Module | Learner outcome |
+| Sequence | Capability | Learner outcome |
 | --- | --- | --- |
-| P0 | [Anatomy Atlas](anatomy-atlas.md) | Explore, hear, name, and identify anatomical structures in context. |
-| P0 | [Virtual Hospital](virtual-hospital.md) | Recognise objects and understand requests and actions in a healthcare environment. The first room may grow to 30–50 reviewed objects after validation. |
-| P0 | [Patient Simulator](patient-simulator.md) | Practise speaking or typing with fictional patients and see which communication goals were met. Consider up to ten scenarios after validation. |
-| P0 | [My Vocabulary](vocabulary.md) | Save contextual language and recover due reviews across signed-in visits. |
-| P1 | Medical Dictionary and Clinical Procedures | Find inflected terms and practise communication around procedures. |
-| P2 | Medical Documentation | Write short notes from fictional facts and check omissions or unsupported additions. |
-| P3 | Shift Simulator | Carry fictional facts through handover, equipment selection, dialogue, notes, and reporting. |
+| 1 | [Full-body 3D Anatomy Atlas](anatomy-atlas.md) | Navigate a layered model of the human body. |
+| 2 | Structure selection and exploration | Find and examine structures and their relationships. |
+| 3 | Medical Finnish terminology | Connect anatomy to terms, forms, and glosses. |
+| 4 | Pronunciation audio and examples | Hear reviewed Finnish and recognise it in context. |
+| 5 | Interactive activities and quizzes | Practise recognition, naming, and listening with observable feedback. |
+| 6 | [My Vocabulary](vocabulary.md) | Save contextual language with its source. |
+| 7 | Spaced repetition and progress | Recover due reviews and see learning progress across signed-in visits. |
 
-Current beta capabilities are listed in the [README](../README.md). [Roadmap](../ROADMAP.md) determines when proposed capabilities enter implementation.
+Plan desktop-first web with responsive tablet and mobile support, mouse, keyboard, and touch. Native Android and iOS are deferred. The core Atlas uses reviewed audio and content-defined feedback and must work without paid AI APIs or an OpenAI API key.
+
+Active development of AI Voice, AI Conversation, [Patient Simulator](patient-simulator.md), [Virtual Hospital](virtual-hospital.md), and other non-Atlas modules is deferred pending a priority review. Medical Dictionary, Clinical Procedures, Medical Documentation, and Shift Simulator remain future roadmap items. Existing beta features retain their routes, data, and provider integrations. See the [README](../README.md) for current capabilities and the [roadmap](../ROADMAP.md) for phase gates.
 
 Use fictional patients only. Seek professional review of clinical context and qualified review of language. Feedback covers communication evidence, such as a selected location or a clearly expressed confirmation. Exclude diagnosis, treatment recommendations, proficiency certification, and unsupported pronunciation scores. Exclude real patient information from prompts, feedback, and stored content.

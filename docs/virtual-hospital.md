@@ -1,6 +1,6 @@
 # Virtual Hospital
 
-**Status** Planned P0. Start with one 2D patient room.
+**Status** Planned and deferred under the [roadmap](../ROADMAP.md). When active, start with one 2D patient room.
 
 Learners select medical equipment and everyday objects to hear their names and practise connected actions and phrases. A listening task can play *Voisitko tuoda pyörätuolin?* and ask the learner to find the wheelchair. Preserve the first selection for feedback and let learners compare the selected and expected objects before retrying.
 

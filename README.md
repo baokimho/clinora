@@ -2,11 +2,15 @@
 
 **Learn. Practice. Care.**
 
-Clinora is a language-learning platform for healthcare professionals and students. Its initial direction is **Finnish for Healthcare Professionals**, starting with international nursing students in Finland at A2–B1 preparing for clinical placements.
+Clinora is a language-learning platform for healthcare professionals and students. The **Full-Body Interactive 3D Anatomy Atlas** is the highest development priority and the foundation for medical vocabulary and practice. The first audience is international nursing students in Finland learning professional Finnish at A2–B1 for clinical placements.
 
 ## What runs today
 
-The web beta offers everyday Finnish conversation practice, guided delivery with an editable Finnish transcript, scripted delivery and rescheduling calls, Talk with AI, guest and account progress, and password recovery. These lessons remain available as regression examples. Anatomy Atlas, Virtual Hospital, Patient Simulator, and My Vocabulary are planned.
+The web beta offers everyday Finnish conversation practice, guided delivery with an editable Finnish transcript, scripted delivery and rescheduling calls, Talk with AI, guest and account progress, and password recovery. Existing routes, lesson IDs, and data carry forward.
+
+## What is planned
+
+The [Atlas](docs/anatomy-atlas.md) targets desktop web first, with responsive tablet and mobile web and mouse, keyboard, and touch interaction. Native Android and iOS are deferred. Core Atlas learning must run without paid AI APIs or an OpenAI API key. Task 15 is isolated feasibility work with [inspection evidence](docs/atlas-inspection.md) available. AI Voice, AI Conversation, Patient Simulator, and Virtual Hospital development is deferred. Existing AI features keep their own provider integrations.
 
 ## Run locally
 

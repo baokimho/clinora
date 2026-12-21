@@ -1,6 +1,6 @@
 # Patient Simulator
 
-**Status** Planned P0. [Talk with AI](voice-chat.md) is the existing free-form practice feature.
+**Status** Planned and deferred under the [roadmap](../ROADMAP.md). [Talk with AI](voice-chat.md) is the existing free-form practice feature.
 
 Learners practise conversations with fictional patients by voice or text. A scenario specifies a communication objective, reviewed facts, configurable patient characteristics, language and CEFR range. Natural standard Finnish and spoken variants can be selected from reviewed content. Context from the Atlas and My Vocabulary follows stable references in the [content model](content-model.md).
 

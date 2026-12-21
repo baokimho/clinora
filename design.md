@@ -1,6 +1,6 @@
 # Clinora interaction design
 
-English interface and glosses, Finnish speech and examples. The first target is an A2–B1 student on a phone preparing for a placement.
+English interface and glosses, Finnish speech and examples. The first audience is international nursing students at A2–B1 preparing for placements in Finland. Plan the Atlas desktop web experience first and verify responsive tablet and mobile web on real devices. Native Android and iOS are deferred.
 
 ## Proposed navigation
 
@@ -17,7 +17,13 @@ Use a clean healthcare education layout. On desktop, keep a vertical left sideba
 
 Expose each destination when its workflow ships. The current beta keeps Conversation practice, Talk with AI, Progress, Settings, and account controls.
 
-## First exercise
+## Planned Atlas workspace
+
+Keep navigation in the left sidebar, a large interactive 3D workspace in the centre, and anatomy details and vocabulary in a contextual panel. Provide anatomical search with camera focus, layer visibility and opacity controls, and camera controls for rotation, zoom, pan, and reset. Support mouse, keyboard, and touch. Use visible focus and written selection feedback.
+
+On tablet, make side panels collapsible. On phones, prioritise the viewer and place details and layer controls in accessible bottom sheets or collapsible panels. Keep camera reset, selection, and the 2D or semantic-list alternative reachable. Restore focus to the invoking control when a panel closes. See the [Atlas specification](docs/anatomy-atlas.md) for planned capabilities.
+
+## Proposed pain-location exercise
 
 1. Explore the lower limb with text, model audio and a region highlight. Allow a keyboard-accessible list as an alternative to rotation and touch.
 2. Hide labels for listening. Offer replay, a transcript and an accessible selection mode. Record answer-revealing help separately from access accommodations.
