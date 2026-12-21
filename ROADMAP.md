@@ -1,6 +1,6 @@
 # Clinora roadmap
 
-The baseline is the implemented everyday Finnish beta. Phase 0 scopes the rebrand and documentation. The remaining phases are proposals. Use the [pilot review](PILOT-REVIEW.md) for the study protocol and decision criteria, and [testing](docs/testing.md) for regression checks.
+The baseline is the implemented everyday Finnish beta. Phase 0 covers the completed rebrand and documentation. The remaining phases are proposals. This roadmap defines high-level milestones and dependencies. Use the [detailed phase plan](docs/Clinora_Phases.md) for numbered tasks, their sequencing, dependencies, deliverables, and acceptance criteria. Use the [pilot review](PILOT-REVIEW.md) for the study protocol and decision criteria, and [testing](docs/testing.md) for regression checks.
 
 | Phase | Dependencies | Deliverable and verification |
 | --- | --- | --- |

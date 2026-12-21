@@ -22,7 +22,7 @@ Open the Vite address shown in the terminal. The frontend proxies `/api` to the 
 ## Project guide
 
 - [Product](docs/product.md) owns audience, scope, and learning outcomes.
-- [Roadmap](ROADMAP.md) owns sequencing and acceptance criteria.
+- [Roadmap](ROADMAP.md) defines the high-level development roadmap. The [detailed phase plan](docs/Clinora_Phases.md) defines task sequencing, dependencies, deliverables, and acceptance criteria.
 - [Architecture](ARCHITECTURE.md) and [content model](docs/content-model.md) describe current and proposed technical boundaries.
 - [Design](design.md) owns interaction, navigation, and accessibility.
 - [Pilot review](PILOT-REVIEW.md) owns review and research decisions. [Contributor instructions](AGENTS.md) describe implementation expectations.

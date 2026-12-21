@@ -1,6 +1,13 @@
 # Clinora contributor instructions
 
-Read [product](docs/product.md), [roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), and [design](design.md) before changing behaviour. Read the relevant module spec. Follow the current roadmap milestone and identify implemented, planned, and experimental capabilities explicitly.
+Read [product](docs/product.md), [roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), and [design](design.md) before changing behaviour. Read the relevant module spec. Identify implemented, planned, and experimental capabilities explicitly.
+
+## Phase and task workflow
+
+- [ROADMAP.md](ROADMAP.md) defines the high-level development roadmap. The [detailed phase plan](docs/Clinora_Phases.md) defines task sequencing, dependencies, deliverables, and acceptance criteria.
+- Before implementing a numbered task, read its section and verify its prerequisites against available evidence. Report any unmet prerequisites. Implement only the requested task and leave subsequent tasks for a separate request.
+- Preserve architectural decisions and existing functionality. Report conflicts between documentation and actual implementation before making architectural changes. Follow the risk-based verification guidelines below.
+- Never fabricate user research, asset licensing evidence, professional approval, or test results. Mark missing or unverified evidence explicitly.
 
 ## Implementation
 
