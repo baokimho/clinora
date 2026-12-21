@@ -6,3 +6,6 @@ backend/src/generated/
 backend/.postgres/
 backend/.mail-sink/
 test-results/
+
+# Graphify generated knowledge graph and local cache
+/graphify-out/
