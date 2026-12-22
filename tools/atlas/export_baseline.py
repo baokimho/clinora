@@ -1,4 +1,4 @@
-"""Build and validate the private Z-Anatomy 1.0 Task 15.2A baseline."""
+"""Build and validate private Z-Anatomy 1.0 anatomical layer baselines."""
 
 import argparse
 import hashlib
@@ -17,14 +17,28 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_baseline import (
     PAIR_TOLERANCE, POSITION_TOLERANCE, TRANSFORM_TOLERANCE, bounds,
-    compare_landmark_layers, inspect_glb, points, require, triangles, validate_reimport,
+    compare_landmark_layers, inspect_glb, points, read_reference_layer, require, validate_reimport,
 )
 
 
 SOURCE_VERSION = "Z-Anatomy 1.0"
 SOURCE_DIGEST = "663dc1e7237c1781daa9e12bb29b0642e0b0496391cc946664f4cb52578f2732"
-COLLECTIONS = {"body-surface": "7:Regions of human body", "skeletal-system": "1:Skeletal system"}
-REFERENCES = {"body-surface": [252, 128, 282684], "skeletal-system": [437, 253, 586989]}
+SURFACE_LAYERS = ("body-surface", "skeletal-system")
+MUSCULAR_LAYERS = ("muscular-system", "muscular-insertions")
+COLLECTIONS = {
+    "body-surface": "7:Regions of human body", "skeletal-system": "1:Skeletal system",
+    "muscular-system": "3:Muscular system", "muscular-insertions": "2:Muscular insertions",
+}
+REFERENCES = {
+    "body-surface": [252, 128, 282684], "skeletal-system": [437, 253, 586989],
+    "muscular-system": [447, 232, 3720426], "muscular-insertions": [441, 221, 42520],
+}
+COMPONENTS = {
+    "body-surface": "Body regions, skin and accessories",
+    "skeletal-system": "Bone, cartilage, ligaments and teeth",
+    "muscular-system": "Muscles and anatomical objects shared with other source collections",
+    "muscular-insertions": "Muscle attachments on source skeletal structures",
+}
 SIDES = {"left": "l", "right": "r"}
 LANDMARKS = {
     "body-surface": {
@@ -39,6 +53,30 @@ LANDMARKS = {
         "left-hand": ["3d metacarpal bone.r.002"], "right-hand": ["3d metacarpal bone.r"],
         **{f"{side}-{key}": [f"{name}.{suffix}"] for side, suffix in SIDES.items()
            for key, name in {"knee": "Patella", "foot": "Calcaneus"}.items()},
+    },
+    "muscular-system": {
+        region: [name] for region, name in {
+            "head": "Temporalis muscle.l", "neck": "Sternocleidomastoid muscle.l",
+            "left-shoulder": "Acromial part of deltoid muscle.l",
+            "upper-arm": "Long head of biceps brachii muscle.l",
+            "forearm": "Brachioradialis muscle.l", "left-hand": "Opponens pollicis muscle.l",
+            "chest": "Clavicular head of pectoralis major muscle.l", "back": "Latissimus dorsi muscle.l",
+            "pelvis": "Gluteus maximus muscle.l", "thigh": "Rectus femoris muscle.l",
+            "left-knee": "Vastus medialis muscle.l", "lower-leg": "Tibialis anterior muscle.l",
+            "left-foot": "Abductor hallucis.l",
+        }.items()
+    },
+    "muscular-insertions": {
+        region: [name] for region, name in {
+            "neck": "Sternocleidomastoid muscle-Clavicular insertion.l",
+            "left-shoulder": "Acromial head of deltoid muscle-Scapular insertion.l",
+            "upper-arm": "Deltoid muscle-Humeral insertion.l",
+            "forearm": "Biceps brachii muscle-Radial insertion.l",
+            "chest": "Pectoralis major muscle-Clavicular insertion.l", "back": "Latissimus dorsi-Iliac insertion.l",
+            "pelvis": "Gluteus maximus muscle-Iliac insertion.l", "thigh": "Gluteus maximus ending on gluteal surface.l",
+            "left-knee": "Origin of vastus medialis.l", "lower-leg": "Tibialis anterior on lateral surface of tibia.l",
+            "left-foot": "Abductor hallucis on proximal phalanx of 1st finger.l",
+        }.items()
     },
 }
 EXPORT_OPTIONS = {
@@ -77,8 +115,8 @@ def object_pointers(owner):
             yield prop.identifier, value
 
 
-def dependencies(obj):
-    return ({obj.parent} if obj.parent else set()) | {
+def dependencies(obj, *, include_parent=True):
+    return ({obj.parent} if include_parent and obj.parent else set()) | {
         target for owner in [*obj.modifiers, *obj.constraints]
         for _, target in object_pointers(owner)
     }
@@ -88,7 +126,7 @@ def copy_for_evaluation(scene, objects):
     closure = set(objects)
     pending = list(objects)
     while pending:
-        for dependency in dependencies(pending.pop()) - closure:
+        for dependency in dependencies(pending.pop(), include_parent=False) - closure:
             closure.add(dependency)
             pending.append(dependency)
 
@@ -102,8 +140,7 @@ def copy_for_evaluation(scene, objects):
         copies[obj] = clone
     for obj, clone in copies.items():
         if obj.parent:
-            # Preserve the saved world placement of hidden teeth under their source jaw.
-            # Re-evaluating the parented transform after unhide moves these objects.
+            # Bake the saved parented pose, including hidden teeth and muscle attachments.
             clone.parent = None
             clone.matrix_world = obj.matrix_world.copy()
         for modifier in clone.modifiers:
@@ -130,6 +167,8 @@ def object_record(obj, paths, groups):
         "local_scale": list(obj.scale), "world_determinant": obj.matrix_world.to_3x3().determinant(),
         "hide_viewport": obj.hide_viewport, "hide_render": obj.hide_render, "hide_local": obj.hide_get(),
         "source_view_layer_visible": obj.visible_get(),
+        "shape_keys": bool(obj.data.shape_keys) if obj.type == "MESH" else False,
+        "constraints": [constraint.type for constraint in obj.constraints],
         "visibility_drivers": [driver.data_path for driver in obj.animation_data.drivers
                                if driver.data_path in {"hide_viewport", "hide_render"}]
                               if obj.animation_data else [],
@@ -138,6 +177,8 @@ def object_record(obj, paths, groups):
                        "object_dependencies": {key: target.name for key, target in object_pointers(mod)},
                        **({"preview_levels": mod.levels, "render_levels": mod.render_levels}
                           if mod.type == "SUBSURF" else {}),
+                       **({"thickness": mod.thickness, "offset": mod.offset}
+                          if mod.type == "SOLIDIFY" else {}),
                        **({"operation": mod.operation, "solver": mod.solver, "operand_type": mod.operand_type}
                           if mod.type == "BOOLEAN" else {})}
                       for mod in obj.modifiers],
@@ -193,17 +234,29 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
     expected, cache = {}, {}
     used_meshes = set()
     report["records"] = records = []
+    dependency_users = defaultdict(list)
+    for obj in copies:
+        for target in dependencies(obj, include_parent=False):
+            dependency_users[target].append(obj.name)
     report["evaluation_only"] = [{
         "source": obj.name, "type": obj.type,
-        "required_by": sorted(parent.name for parent in copies if obj in dependencies(parent)),
+        "required_by": sorted(dependency_users[obj]),
         "status": "excluded from GLB; evaluation dependency",
     } for obj in sorted(copies.keys() - set(objects), key=lambda obj: obj.name)]
+    parents = defaultdict(list)
+    for obj in objects:
+        if obj.parent and obj.parent not in objects:
+            parents[obj.parent.name].append(obj.name)
+    report["baked_parent_references"] = dict(sorted(parents.items()))
 
     for obj in objects:
         record = source_records[obj].copy()
         records.append(record)
         if obj.type != "MESH":
-            record.update(status="unresolved", reason="Non-mesh member requires explicit review")
+            if layer == "muscular-insertions" and obj.type == "CAMERA":
+                record.update(status="excluded", reason="Source camera, not anatomical geometry")
+            else:
+                record.update(status="unresolved", reason="Non-mesh member requires explicit review")
             continue
         record["base"] = mesh_stats(obj.data)
         record["base_zero_area_polygons"] = sum(poly.area == 0 for poly in obj.data.polygons)
@@ -247,6 +300,11 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
                                                         for mat, n in material_counts(mesh).items()])
             expected[name] = {"mesh": mesh, "matrix": matrix, "materials": material_counts(mesh),
                               "source_name": obj.name}
+            if obj.parent:
+                parent_pose = obj.parent.matrix_world @ obj.matrix_parent_inverse @ obj.matrix_basis
+                record["parent_recomposition_delta"] = float(np.max(abs(
+                    np.asarray(parent_pose) - np.asarray(obj.matrix_world)
+                )))
         except (RuntimeError, ValueError) as error:
             record.update(status="unresolved", reason=str(error))
 
@@ -303,7 +361,7 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
     return export, expected
 
 
-def coverage(records, bindings, mapping, layer):
+def coverage(records, bindings, mapping, layer, asset):
     for record in records:
         name = record.get("node")
         if name is None:
@@ -319,7 +377,8 @@ def coverage(records, bindings, mapping, layer):
             "nodes": [],
         })
         entry["layers"].append(layer)
-        entry["nodes"].append({"layer": layer, "node_name": name, **bindings[name]})
+        entry["nodes"].append({"layer": layer, "asset_revision": asset["sha256"],
+                               "asset": asset["file"], "node_name": name, **bindings[name]})
 
 
 def preview(directory, title, projections, horizontal=0, reverse=False, crop=None):
@@ -348,8 +407,69 @@ def preview(directory, title, projections, horizontal=0, reverse=False, crop=Non
     return title + ".png"
 
 
-def write_summary(path, report):
-    lines = ["# Task 15.2A baseline validation", "", f"**Status:** {report['status']}", "",
+def reference_files(directory):
+    manifest = json.loads((directory / "asset-manifest.json").read_text(encoding="utf-8"))
+    require(manifest["source_sha256"] == SOURCE_DIGEST and manifest["validation_status"] == "passed",
+            "Reference baseline source or validation status differs")
+    for file in manifest["files"]:
+        current = file_record(directory / file["file"])
+        require(current["sha256"] == file["sha256"] and current["bytes"] == file["bytes"],
+                f"Reference checksum mismatch: {file['file']}")
+    return [file_record(directory / "asset-manifest.json"), *manifest["files"]]
+
+
+def validate_muscular_pairs(reference, validation, projections, mapping, report):
+    old_validation = json.loads((reference / "validation-report.json").read_text(encoding="utf-8"))
+    old_mapping = json.loads((reference / "selection-mapping.json").read_text(encoding="utf-8"))
+    old_report = json.loads((reference / "export-report.json").read_text(encoding="utf-8"))
+    landmarks = {layer: row["landmarks"] for layer, row in validation["layers"].items()}
+    placements = mapping["source_objects"]
+    overlaps = []
+    for layer in SURFACE_LAYERS:
+        path = reference / f"{layer}.glb"
+        revision = digest(path)
+        bindings = {}
+        for ref, entry in old_mapping["source_objects"].items():
+            for node in entry["nodes"]:
+                if node["layer"] != layer:
+                    continue
+                bindings[entry["source_object"]] = node["node_name"]
+                if ref in placements:
+                    overlaps.append({"source_ref": ref, "source_object": entry["source_object"],
+                                     "placements": [{**node, "asset": path.name, "asset_revision": revision},
+                                                    *placements[ref]["nodes"]]})
+        transform_records = {row["source_name"]: row["world_matrix"]
+                             for row in old_report["inspect_layers"][layer]["records"]}
+        landmarks[layer], projections[layer], poses = read_reference_layer(
+            path, bindings, old_validation["layers"][layer]["landmarks"], transform_records
+        )
+        if layer == "skeletal-system":
+            insertions = report["inspect_layers"]["muscular-insertions"]["records"]
+            by_name = {r["source_name"]: r for r in insertions}
+            attachment_points = {}
+            parents = {}
+            for key, rows in landmarks["muscular-insertions"].items():
+                parent = by_name[rows[0]["source_object"]]["parent"]
+                if parent in poses:
+                    attachment_points[key] = rows
+                    parents[key] = [{**poses[parent], "source_object": parent}]
+            validation["attachment_to_bone_pivot_offsets"] = compare_landmark_layers(attachment_points, parents)
+            validation["attachment_parent_objects"] = {key: rows[0]["source_object"] for key, rows in parents.items()}
+    mapping["cross_layer_overlaps"] = overlaps
+    report["cross_layer_visibility"] = (
+        "Keep every placement in its asset. A future viewer should present one visible/pickable placement per "
+        "overlapping source object when the geometry agrees, with independent layer ownership and lifetime."
+    )
+    pairs = [("body-surface", "muscular-system"), ("skeletal-system", "muscular-system"),
+             MUSCULAR_LAYERS, ("skeletal-system", "muscular-insertions")]
+    validation["relative_landmark_offsets"] = {
+        f"{first} + {second}": compare_landmark_layers(landmarks[first], landmarks[second])
+        for first, second in pairs
+    }
+
+
+def write_summary(path, report, task):
+    lines = [f"# Task {task} baseline validation", "", f"**Status:** {report['status']}", "",
              f"- World-space vertex tolerance: {POSITION_TOLERANCE:g} m.",
              f"- Cross-layer landmark-offset tolerance: {PAIR_TOLERANCE:g} m.",
              "- Technical checks leave anatomical completeness and clinical labels unverified.", ""]
@@ -363,8 +483,10 @@ def write_summary(path, report):
                       f"- Matched oriented triangle samples: {result['oriented_samples']}."]
         lines.append("")
     if offsets := report.get("relative_landmark_offsets"):
-        lines += ["## Relative landmark offsets", "", "| Landmark | Delta (m) |", "| --- | ---: |"]
-        lines += [f"| {key} | {row['offset_delta_m']:.7g} |" for key, row in offsets.items()]
+        lines += ["## Relative landmark offsets", "", "| Landmark or layer pair | Max delta (m) |", "| --- | ---: |"]
+        for key, row in offsets.items():
+            delta = row["offset_delta_m"] if "offset_delta_m" in row else max(v["offset_delta_m"] for v in row.values())
+            lines.append(f"| {key} | {delta:.7g} |")
     if previews := report.get("previews"):
         lines += ["", "## Local point-projection previews", "", *[f"- {p}" for p in previews]]
     if report.get("preview_error"):
@@ -379,6 +501,8 @@ def run():
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--working", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--layers", choices=("surface-skeleton", "muscular"), default="surface-skeleton")
+    parser.add_argument("--reference-baseline", type=Path, help="Validated surface/skeleton baseline for muscular export")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     require(bpy.app.background and bpy.app.version[:2] == (5, 3)
             and "--factory-startup" in sys.argv and "--disable-autoexec" in sys.argv,
@@ -389,6 +513,15 @@ def run():
     require(working.is_relative_to(root / "working") and output.is_relative_to(root / "exports"),
             "Working and output directories must stay under their ignored Clinora-Assets roots")
     require(not output.exists(), f"Output already exists: {output}. Choose a fresh output directory.")
+    muscular = args.layers == "muscular"
+    target_layers = MUSCULAR_LAYERS if muscular else SURFACE_LAYERS
+    task = "15.2B" if muscular else "15.2A"
+    require(muscular == (args.reference_baseline is not None), "Provide --reference-baseline for muscular export only")
+    reference = args.reference_baseline.resolve(strict=True) if muscular else None
+    if reference:
+        require(reference.is_relative_to(root / "exports") and not output.is_relative_to(reference),
+                "Use an independent output path outside the reference baseline")
+    reference_before = reference_files(reference) if reference else []
     before = digest(source)
     require(before == SOURCE_DIGEST, f"Unexpected original SHA-256: {before}")
     notice = source.with_name("Licence.txt")
@@ -407,8 +540,7 @@ def run():
               "provenance": {"scope": "internal development and isolated testing only",
                              "notice": file_record(notice), "release_record": "https://zenodo.org/records/4953712",
                              "metadata_license": "CC BY 4.0", "bundled_base_notice": "BodyParts3D CC BY-SA 2.1 Japan",
-                             "components": {"body-surface": "Body regions, skin and accessories",
-                                            "skeletal-system": "Bone, cartilage, ligaments and teeth"},
+                             "components": {layer: COMPONENTS[layer] for layer in target_layers},
                              "unresolved": "Per-object upstream authorship and redistribution rights for both layers and evaluation dependencies remain unverified."},
               "coordinate_frame": {"unit": "metre", "source_up": "+Z", "glb_up": "+Y",
                                    "glb_from_source": "[x, z, -y]", "handedness": "right-handed",
@@ -417,7 +549,7 @@ def run():
               "export_options": EXPORT_OPTIONS, "inspect_layers": {}}
     validation = {"status": "failed", "layers": {}, "vertex_tolerance_m": POSITION_TOLERANCE,
                   "pair_tolerance_m": PAIR_TOLERANCE, "transform_component_tolerance": TRANSFORM_TOLERANCE}
-    mapping = {"mapping_version": 1, "source_asset": SOURCE_VERSION, "source_sha256": before,
+    mapping = {"mapping_version": 2, "source_asset": SOURCE_VERSION, "source_sha256": before,
                "anatomical_structure_nodes": {}, "source_objects": {}}
     projections = {}
     try:
@@ -442,8 +574,21 @@ def run():
                                                       "hide_viewport": collection.hide_viewport,
                                                       "hide_render": collection.hide_render})
         groups = {obj: sorted(names) for obj, names in groups.items()}
-        source_records = {obj: object_record(obj, paths, groups)
-                          for obj in set().union(*layer_objects.values())}
+        selected = set().union(*(layer_objects[layer] for layer in target_layers))
+        source_records = {obj: object_record(obj, paths, groups) for obj in selected}
+        layer_by_root = {root: layer for layer, root in COLLECTIONS.items()}
+        geometry_layers = defaultdict(set)
+        for layer, members in layer_objects.items():
+            for obj in members:
+                if obj.type == "MESH":
+                    geometry_layers[obj.data.name].add(layer)
+        report["shared_source_mesh_datablocks"] = {
+            name: sorted(layers) for name, layers in sorted(geometry_layers.items()) if len(layers) > 1
+        }
+        report["shared_source_objects"] = {
+            obj.name: [layer_by_root[group] for group in groups[obj] if group in layer_by_root]
+            for obj in selected if len(layer_by_root.keys() & set(groups[obj])) > 1
+        }
         report["source_scene"] = original.name
         report["source_view_layer"] = bpy.context.view_layer.name
         report["frame"] = original.frame_current
@@ -452,11 +597,12 @@ def run():
         )
         materials, conversions = {}, {}
         report["material_conversion"] = conversions
-        for layer, collection in COLLECTIONS.items():
+        for layer in target_layers:
+            collection = COLLECTIONS[layer]
             layer_report = {"root_collection": collection, "collections": collection_records[layer]}
             report["inspect_layers"][layer] = layer_report
             result = validation["layers"][layer] = {"status": "failed"}
-            export_scene = None
+            export_scene, expected = None, {}
             try:
                 require(collection in original.collection.children and layer_objects[layer], "Missing target collection")
                 bpy.context.window.scene = original
@@ -476,7 +622,8 @@ def run():
                 layer_report["output"] = {**file_record(path), "export_seconds": time.perf_counter() - start}
                 bindings, counts = inspect_glb(path, expected)
                 layer_report["glb"] = counts
-                coverage(layer_report["records"], bindings, mapping["source_objects"], layer)
+                layer_report["runtime_external_resources"] = []
+                coverage(layer_report["records"], bindings, mapping["source_objects"], layer, layer_report["output"])
                 # Free the technical names for the clean reimport, but retain the detached meshes for comparison.
                 for node in list(export_scene.objects):
                     bpy.data.objects.remove(node, do_unlink=True)
@@ -493,28 +640,44 @@ def run():
             finally:
                 bpy.context.window.scene = original
                 if export_scene:
+                    meshes = {item["mesh"] for item in expected.values()}
                     for node in list(export_scene.objects):
                         bpy.data.objects.remove(node, do_unlink=True)
                     bpy.data.scenes.remove(export_scene)
+                    for mesh in meshes:
+                        if not mesh.users:
+                            bpy.data.meshes.remove(mesh)
+        require(all(r["status"] == "passed" for r in validation["layers"].values()), "One or more layers failed")
+        if muscular:
+            validate_muscular_pairs(reference, validation, projections, mapping, report)
+        else:
+            surface, bones = (validation["layers"][layer]["landmarks"] for layer in SURFACE_LAYERS)
+            validation["relative_landmark_offsets"] = compare_landmark_layers(surface, bones)
         if projections:
             previews = validation["previews"] = []
             try:
-                skin = "body-surface" in projections
-                if skin:
+                if muscular:
+                    muscle, insertions = (projections[layer] for layer in MUSCULAR_LAYERS)
+                    bones = projections["skeletal-system"]
+                    previews += [preview(run_dir, "muscle-front", [muscle]),
+                                 preview(run_dir, "muscle-back", [muscle], reverse=True),
+                                 preview(run_dir, "muscle-side", [muscle], horizontal=1),
+                                 preview(run_dir, "insertions-front", [insertions]),
+                                 preview(run_dir, "skeleton-muscle-overlay", [bones, muscle]),
+                                 preview(run_dir, "skeleton-insertions-overlay", [bones, insertions]),
+                                 preview(run_dir, "shoulder-insertions-closeup", [bones, insertions],
+                                         crop=(0.04, 0.31, 1.18, 1.45))]
+                else:
                     previews.append(preview(run_dir, "surface-front", [projections["body-surface"]]))
-                if "skeletal-system" in projections:
                     bones = [projections["skeletal-system"]]
                     previews += [preview(run_dir, "skeleton-front", bones),
                                  preview(run_dir, "skeleton-side", bones, horizontal=1),
                                  preview(run_dir, "skeleton-back", bones, reverse=True)]
-                if skin and "skeletal-system" in projections:
-                    overlay = [projections[key] for key in COLLECTIONS]
+                    overlay = [projections[key] for key in SURFACE_LAYERS]
                     previews += [preview(run_dir, "alignment-front", overlay),
                                  preview(run_dir, "alignment-knee-closeup", overlay, crop=(0, 0.20, 0.34, 0.54))]
             except Exception as error:
                 validation["preview_error"] = str(error)
-        require(all(r["status"] == "passed" for r in validation["layers"].values()), "One or more layers failed")
-        validation["relative_landmark_offsets"] = compare_landmark_layers(validation["layers"])
         validation["status"] = "passed"
     except Exception as error:
         validation["error"] = str(error)
@@ -524,10 +687,16 @@ def run():
         report["source_sha256_after"] = after
         if after != before:
             validation.update(status="failed", error="Source digest changed")
+        if reference:
+            try:
+                require(reference_files(reference) == reference_before, "Reference baseline changed")
+                report["verified_reference_files"] = reference_before
+            except (OSError, ValueError) as error:
+                validation.update(status="failed", error=str(error))
         write_json(candidate / "export-report.json", report)
         write_json(candidate / "selection-mapping.json", mapping)
         write_json(candidate / "validation-report.json", validation)
-        write_summary(candidate / "validation-report.md", validation)
+        write_summary(candidate / "validation-report.md", validation, task)
         write_json(candidate / "asset-manifest.json", {
             "manifest_version": 1, "asset": SOURCE_VERSION, "source_sha256": before,
             "scope": report["provenance"]["scope"], "coordinate_frame": report["coordinate_frame"],

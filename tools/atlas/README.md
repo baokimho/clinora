@@ -33,3 +33,23 @@ The export report records options, geometry, exclusions, rights evidence, and di
 Validation reads the GLB binary, checks primitives, material assignments and node mappings, and reimports each GLB into an empty temporary scene. It selects each imported mesh independently and compares world transforms, triangle counts, vertex coverage, and sampled triangle winding. It compares measured head, shoulder, hand, pelvis, knee, and foot offsets at 20 µm per layer and 40 µm for the layer pair. These are format-conversion tolerances. Anatomical completeness and production structure identities remain unverified.
 
 The versioned export folder receives both GLBs, the manifest, the selection mapping, and export and validation reports after both layers pass. Each run also writes diagnostic point projections under its `baseline-*` working directory. They show placement without occlusion or material rendering. If a check fails, inspect `baseline-blender.log` and that run’s `candidate/` reports. Candidates stay there for diagnosis. The pipeline refuses an existing output path, keeps the original untouched, and attempts the other layer on handled failures. Missing embedded-driver warnings during source load can be expected. Keep auto-execution disabled.
+
+## Task 15.2B muscular baseline
+
+Use the same Blender, source and working directory variables as above. The default command, or `--layers surface-skeleton`, still processes only the 15.2A pair. Set a fresh output path to reproduce it for regression checks.
+
+For the muscular pair, pass the validated 15.2A directory as a read-only reference:
+
+```powershell
+$atlasReference = 'Clinora-Assets/exports/z-anatomy-1.0/baseline'
+$atlasMuscular = 'Clinora-Assets/exports/z-anatomy-1.0/baseline-muscular'
+& $atlasBlender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+  --python tools/atlas/export_baseline.py -- --input $atlasSource --working $atlasWorking `
+  --output $atlasMuscular --layers muscular --reference-baseline $atlasReference `
+  *> "$atlasWorking/baseline-muscular-blender.log"
+if ($LASTEXITCODE -ne 0) { throw 'Muscular baseline failed. See the run log and candidate reports.' }
+```
+
+The run checks the reference manifest and file digests before and after processing. It exports and independently reimports each muscular GLB, then checks source-relative offsets against the reimported surface and skeleton references and between the new layers. Check `validation-report.json` for regional landmarks and offsets from insertion landmarks to available source parent-bone pivots. These are placement checks. A pivot is a technical transform origin and an anatomical attachment still needs separate review.
+
+The mapping keeps object and mesh references specific to the source and identifies each exported node by asset digest, layer, and node index. Cross-layer overlaps retain both placements. See [Atlas asset identity and delivery](../../docs/atlas-asset-pipeline.md#layer-delivery-and-revisions) before choosing a viewer visibility policy. The GLBs are experimental, unoptimized, and internal only.

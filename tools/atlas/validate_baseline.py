@@ -56,6 +56,8 @@ def glb_document(path):
     buffer, = doc["buffers"]
     require("uri" not in buffer and 0 <= size - buffer["byteLength"] <= 3,
             "Baseline requires one embedded GLB buffer")
+    require(all("uri" not in image and "bufferView" in image for image in doc.get("images", [])),
+            "External runtime image dependency")
     require(not doc.get("extensionsRequired") and not doc.get("animations")
             and not doc.get("cameras") and not doc.get("skins"), "Unexpected scene features")
     return doc, memoryview(raw)[binary_start + 8:binary_start + 8 + buffer["byteLength"]]
@@ -179,6 +181,44 @@ def verify_independent_selection(objects):
         obj.select_set(False)
 
 
+def validate_importer_face_cleanup(doc, binary, name, source_mesh, imported_mesh):
+    # Blender's GLB importer runs mesh.validate(), which removes repeated indexed faces.
+    # Require exact oriented geometry in the GLB and account for every removed face.
+    node = next(node for node in doc["nodes"] if node["name"] == name)
+    mesh = doc["meshes"][node["mesh"]]
+    exported_faces = Counter()
+    indexed_duplicates = 0
+
+    def oriented(face):
+        face = tuple(map(tuple, face))
+        return min(face, face[1:] + face[:1], face[2:] + face[:2])
+
+    for primitive in mesh["primitives"]:
+        xyz = accessor(doc, binary, primitive["attributes"]["POSITION"], 3, {5126: "<f4"})
+        blender_coords = xyz[:, [0, 2, 1]]
+        blender_coords[:, 1] *= -1
+        faces = accessor(doc, binary, primitive["indices"], 1,
+                         {5121: "u1", 5123: "<u2", 5125: "<u4"}).reshape(-1, 3)
+        require(not np.any(np.diff(np.sort(faces, axis=1), axis=1) == 0),
+                f"Degenerate indexed triangle requires separate review: {name}")
+        indexed_duplicates += len(faces) - len(np.unique(np.sort(faces, axis=1), axis=0))
+        exported_faces.update(oriented(face) for face in blender_coords[faces])
+    def face_counts(mesh):
+        coords = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+        mesh.vertices.foreach_get("co", coords)
+        return Counter(oriented(face) for face in coords.reshape(-1, 3)[triangles(mesh)])
+
+    source_faces, imported_faces = face_counts(source_mesh), face_counts(imported_mesh)
+    imported_count = len(imported_mesh.loop_triangles)
+    require(source_faces == exported_faces and len(source_mesh.loop_triangles) - imported_count == indexed_duplicates,
+            f"Unexpected reimport face loss: {name} (source {len(source_mesh.loop_triangles)}, "
+            f"imported {imported_count}, indexed duplicates {indexed_duplicates})")
+    require(imported_faces <= source_faces
+            and {tuple(sorted(face)) for face in imported_faces} == {tuple(sorted(face)) for face in source_faces},
+            f"Reimport changed unique geometry or added an oriented face: {name}")
+    return indexed_duplicates
+
+
 def validate_reimport(path, expected, landmark_names):
     scene = bpy.data.scenes.new("Atlas round-trip")
     window = bpy.context.window
@@ -194,6 +234,7 @@ def validate_reimport(path, expected, landmark_names):
         results = {}
         landmarks = {}
         preview_points = []
+        binary_doc = None
         landmark_keys = {name: key for key, names in landmark_names.items() for name in names}
         for name, state in expected.items():
             obj = imported[name]
@@ -209,18 +250,26 @@ def validate_reimport(path, expected, landmark_names):
             require(np.isfinite(source).all() and np.isfinite(after).all(), f"Non-finite world geometry: {name}")
             src_tri = triangles(state["mesh"])
             dst_tri = triangles(obj.data)
-            require(len(src_tri) == len(dst_tri), f"Reimport triangle count differs: {name}")
+            duplicate_cleanup = 0
+            if len(src_tri) != len(dst_tri):
+                if binary_doc is None:
+                    binary_doc = glb_document(path)
+                duplicate_cleanup = validate_importer_face_cleanup(
+                    *binary_doc, name, state["mesh"], obj.data
+                )
             src_used = source[np.unique(src_tri)]
             dst_used = after[np.unique(dst_tri)]
             src_tree, dst_tree = tree(src_used), tree(dst_used)
             error = max(max(dst_tree.find(p)[2] for p in src_used),
                         max(src_tree.find(p)[2] for p in dst_used))
             require(error <= POSITION_TOLERANCE, f"Vertex placement differs: {name} ({error} m)")
-            winding = oriented_samples(source[src_tri], after[dst_tri], state["source_name"])
+            # For importer cleanup cases the full GLB face multiset, including winding, was compared above.
+            winding = 0 if duplicate_cleanup else oriented_samples(source[src_tri], after[dst_tri], state["source_name"])
             results[name] = {
                 "world_bounds_source_m": bounds(src_used), "world_bounds_reimport_m": bounds(dst_used),
                 "max_vertex_distance_m": error, "max_transform_component_delta": delta,
                 "matched_oriented_triangles": winding, "mirrored": mirrored,
+                "duplicate_indexed_faces_removed_by_importer": duplicate_cleanup,
             }
             if state["source_name"] in landmark_keys:
                 # Select an actual extreme vertex on a fixed oblique axis to avoid bounding-box-only checks.
@@ -231,24 +280,65 @@ def validate_reimport(path, expected, landmark_names):
                     "source_object": state["source_name"], "source_m": anchor.tolist(),
                     "reimport_m": dst_used[match].tolist(), "distance_m": distance,
                 })
-            preview_points.append(dst_used)
+            preview_points.append(dst_used.astype(np.float32))
         require(set(landmarks) == set(landmark_names), f"Missing landmark sets: {set(landmark_names) - set(landmarks)}")
         return results, landmarks, np.concatenate(preview_points)
     finally:
         window.scene = previous
-        for obj in list(scene.objects):
-            bpy.data.objects.remove(obj, do_unlink=True)
-        bpy.data.scenes.remove(scene)
+        remove_import_scene(scene)
 
 
-def compare_landmark_layers(layers):
-    surface, skeleton = layers["body-surface"]["landmarks"], layers["skeletal-system"]["landmarks"]
+def remove_import_scene(scene):
+    meshes = {obj.data for obj in scene.objects if obj.type == "MESH"}
+    for obj in list(scene.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.scenes.remove(scene)
+    for mesh in meshes:
+        if not mesh.users:
+            bpy.data.meshes.remove(mesh)
+
+
+def read_reference_layer(path, bindings, landmarks, source_transforms):
+    """Reimport a checksum-verified 15.2A GLB and locate its recorded landmarks."""
+    window = bpy.context.window
+    previous = window.scene
+    scene = bpy.data.scenes.new("Atlas baseline reference")
+    window.scene = scene
+    try:
+        require(bpy.ops.import_scene.gltf(filepath=str(path), merge_vertices=False) == {"FINISHED"},
+                f"Could not reimport {path.name}")
+        imported = {obj.name: obj for obj in scene.objects}
+        require(set(imported) == set(bindings.values()), f"Reference mapping mismatch: {path.name}")
+        measured = {}
+        for key, rows in landmarks.items():
+            measured[key] = []
+            for row in rows:
+                obj = imported[bindings[row["source_object"]]]
+                coords = points(obj.data, obj.matrix_world)
+                delta = np.linalg.norm(coords - row["reimport_m"], axis=1)
+                index = int(delta.argmin())
+                require(delta[index] <= POSITION_TOLERANCE, f"Reference landmark drift: {key}")
+                measured[key].append({**row, "reimport_m": coords[index].tolist(),
+                                      "reference_vertex_delta_m": float(delta[index])})
+        poses = {name: {"source_m": np.asarray(matrix)[:3, 3].tolist(),
+                        "reimport_m": list(imported[bindings[name]].matrix_world.translation)}
+                 for name, matrix in source_transforms.items() if name in bindings}
+        preview = np.concatenate([points(obj.data, obj.matrix_world).astype(np.float32)
+                                  for obj in imported.values()])
+        return measured, preview, poses
+    finally:
+        window.scene = previous
+        remove_import_scene(scene)
+
+
+def compare_landmark_layers(first, second):
     offsets = {}
-    for key in surface:
+    shared = sorted(first.keys() & second.keys())
+    require(shared, "No comparable landmarks for layer pair")
+    for key in shared:
         def relative(field):
-            skin = np.mean([row[field] for row in surface[key]], axis=0)
-            bone = np.mean([row[field] for row in skeleton[key]], axis=0)
-            return skin - bone
+            return (np.mean([row[field] for row in first[key]], axis=0)
+                    - np.mean([row[field] for row in second[key]], axis=0))
 
         source, reimport = relative("source_m"), relative("reimport_m")
         error = float(np.linalg.norm(source - reimport))
