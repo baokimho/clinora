@@ -219,6 +219,33 @@ def validate_importer_face_cleanup(doc, binary, name, source_mesh, imported_mesh
     return indexed_duplicates
 
 
+def verify_curve_faces(source_mesh, imported_mesh, name):
+    """Match every oriented surface triangle using exact local coordinate identities."""
+    def local(mesh):
+        data = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+        mesh.vertices.foreach_get("co", data)
+        return data.reshape(-1, 3)
+
+    source, imported = local(source_mesh), local(imported_mesh)
+    _, ids = np.unique(np.concatenate((source, imported)), axis=0, return_inverse=True)
+
+    def canonical(faces):
+        least = faces.min(axis=1)
+        order = np.argmin(faces, axis=1)
+        # If the least vertex repeats, choose the rotation whose second vertex is least too.
+        repeated = np.count_nonzero(faces == least[:, None], axis=1) > 1
+        order[repeated] = np.argmax(faces[repeated], axis=1)
+        order[repeated] = (order[repeated] + 1) % 3
+        faces = np.take_along_axis(faces, (order[:, None] + np.arange(3)) % 3, axis=1)
+        return faces[np.lexsort(faces.T[::-1])]
+
+    source_faces = canonical(ids[:len(source)][triangles(source_mesh)])
+    imported_faces = canonical(ids[len(source):][triangles(imported_mesh)])
+    require(np.array_equal(source_faces, imported_faces),
+            f"Curve-derived triangle topology or orientation differs: {name}")
+    return len(source_faces)
+
+
 def validate_reimport(path, expected, landmark_names):
     scene = bpy.data.scenes.new("Atlas round-trip")
     window = bpy.context.window
@@ -271,6 +298,10 @@ def validate_reimport(path, expected, landmark_names):
                 "matched_oriented_triangles": winding, "mirrored": mirrored,
                 "duplicate_indexed_faces_removed_by_importer": duplicate_cleanup,
             }
+            if state.get("curve_derived"):
+                results[name]["curve_surface_triangles_verified"] = verify_curve_faces(
+                    state["mesh"], obj.data, name
+                )
             if state["source_name"] in landmark_keys:
                 # Select an actual extreme vertex on a fixed oblique axis to avoid bounding-box-only checks.
                 axis = np.array([0.41, -0.53, 0.74])

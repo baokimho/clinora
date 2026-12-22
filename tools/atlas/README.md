@@ -53,3 +53,20 @@ if ($LASTEXITCODE -ne 0) { throw 'Muscular baseline failed. See the run log and 
 The run checks the reference manifest and file digests before and after processing. It exports and independently reimports each muscular GLB, then checks source-relative offsets against the reimported surface and skeleton references and between the new layers. Check `validation-report.json` for regional landmarks and offsets from insertion landmarks to available source parent-bone pivots. These are placement checks. A pivot is a technical transform origin and an anatomical attachment still needs separate review.
 
 The mapping keeps object and mesh references specific to the source and identifies each exported node by asset digest, layer, and node index. Cross-layer overlaps retain both placements. See [Atlas asset identity and delivery](../../docs/atlas-asset-pipeline.md#layer-delivery-and-revisions) before choosing a viewer visibility policy. The GLBs are experimental, unoptimized, and internal only.
+
+## Task 15.2C systems baseline
+
+Use the same Blender, source and working directory variables as above. Provide both checksum-verified baseline directories and a fresh output path:
+
+```powershell
+$atlasSystems = 'Clinora-Assets/exports/z-anatomy-1.0/baseline-systems'
+& $atlasBlender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+  --python tools/atlas/export_baseline.py -- --input $atlasSource --working $atlasWorking `
+  --output $atlasSystems --layers systems --reference-baseline $atlasReference `
+  --reference-muscular $atlasMuscular *> "$atlasWorking/baseline-systems-blender.log"
+if ($LASTEXITCODE -ne 0) { throw 'Systems baseline failed. See the run log and candidate reports.' }
+```
+
+This mode exports Cardiovascular System, Nervous System, and Visceral Systems separately. Curves with evaluated surfaces become one mesh per source object, keeping its authored bevel, radius, and placement. The report lists spline properties, evaluated bounds, material conversion, and exclusions. Independent reimport checks each derived surface against all oriented source triangles, including small branches and ends. Use the validation report to review the measured region offsets and the working directory for point projections. Source relationships and formal anatomical IDs still need review.
+
+For a regression run, use each 15.2A and 15.2B command above with fresh output paths. Compare the four GLB digests with the protected originals.

@@ -21,7 +21,7 @@ Picking follows active layer and isolation rules. Hidden and fully transparent s
 
 While another layer loads, keep the current scene usable and show loading or retry in that layer’s controls. A late completion honors the latest request, including a disable. Failed internal layers leave the scene and surface opacity intact. Default-surface failure offers retry and accessible 2D or list fallback. See the [resource lifecycle](../ARCHITECTURE.md#approved-atlas-loading-and-resource-lifecycle) for request, residency, and teardown rules.
 
-**Verified to date.** Tasks 15.2A and 15.2B confirmed that each GLB node in the four internal baselines can be selected independently after reimport into Blender. The baseline mapping uses technical source and node references. Authoritative anatomical IDs, semantic selection mapping, and browser picking remain future work. Viewer loading, transparency, and cache behavior await prototype and device validation. See the [inspection record](atlas-inspection.md#task-152b-follow-up).
+**Verified to date.** Tasks 15.2A–15.2C confirmed that each GLB node in the seven internal baselines can be selected independently after reimport into Blender. The baseline mapping uses technical source and node references. One curve node can cover multiple authored branches, and the source's peripheral nerve coverage is asymmetric. Authoritative anatomical IDs, semantic selection mapping, and browser picking remain future work. Viewer loading, transparency, and cache behavior await prototype and device validation. See the [inspection record](atlas-inspection.md#task-152c-follow-up).
 
 ## Planned learning experience
 

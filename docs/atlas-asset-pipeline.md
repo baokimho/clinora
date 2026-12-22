@@ -1,6 +1,6 @@
 # Atlas asset pipeline
 
-Task 15 uses Z-Anatomy 1.0 for isolated full-body feasibility. The [inspection](atlas-inspection.md) supplies the source inventory. Tasks 15.2A and 15.2B produced private uncompressed GLB baselines for Body Surface, Skeletal System, Muscular System, and Muscular Insertions. The [tool README](../tools/atlas/README.md) gives the reproduction procedure. Asset packaging, renderer, production storage, and database schema remain open.
+Task 15 uses Z-Anatomy 1.0 for isolated full-body feasibility. The [inspection](atlas-inspection.md) supplies the source inventory. Tasks 15.2A–15.2C produced private uncompressed GLB baselines for all seven candidate layers. The [tool README](../tools/atlas/README.md) gives the reproduction procedure. Asset packaging, renderer, production storage, and database schema remain open.
 
 ## Repository and local paths
 
@@ -26,9 +26,11 @@ Use a single full-body coordinate frame. The inspected model is metric with unit
 
 Support [on-demand loading](../ARCHITECTURE.md#approved-atlas-loading-and-resource-lifecycle) with independently addressable assets and explicit shared dependencies. Default entry resolves the full-body Body Surface and only its required dependencies. Layer activation can reuse compatible shared assets across requests. Preserve the common coordinate transform and alignment for independently loaded layers and for future regional subdivisions.
 
-One layer can reference several assets, and an asset can serve several layers. The four GLBs are experimental baselines. Packaging remains open. Resolve the relevant asset revisions and matching selection mappings together so cached data and late responses cannot introduce incompatible bindings. Changing the package layout, region grouping, or geometry revision preserves stable learning IDs.
+One layer can reference several assets, and an asset can serve several layers. The seven GLBs are experimental baselines. Packaging remains open. Resolve the relevant asset revisions and matching selection mappings together so cached data and late responses cannot introduce incompatible bindings. Changing the package layout, region grouping, or geometry revision preserves stable learning IDs.
 
 In the experimental mappings, scope each selectable node to its asset digest, layer, and node index. The source-object and source-mesh references establish provenance across exports. They carry no authority as anatomical or learning IDs. Model overlaps can produce duplicate drawing, z-fighting, and duplicate picks. Keep both placements in the baseline. A future viewer can present one eligible placement when matching source geometry is visible in multiple layers, while tracking visibility requests and resource ownership for each layer independently.
+
+Curve-derived nodes retain their source object and curve datablock references. A vascular network can contain hundreds of source splines in one selectable node. Evaluating its surfaces preserves the source placement and technical boundary. Selecting individual branches would require separate evidence and mapping.
 
 ## Export and reimport checks
 

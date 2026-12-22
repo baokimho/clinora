@@ -8,6 +8,7 @@ import tempfile
 import time
 import traceback
 from collections import Counter, defaultdict
+from itertools import combinations
 from pathlib import Path
 
 import bpy
@@ -25,19 +26,27 @@ SOURCE_VERSION = "Z-Anatomy 1.0"
 SOURCE_DIGEST = "663dc1e7237c1781daa9e12bb29b0642e0b0496391cc946664f4cb52578f2732"
 SURFACE_LAYERS = ("body-surface", "skeletal-system")
 MUSCULAR_LAYERS = ("muscular-system", "muscular-insertions")
+SYSTEM_LAYERS = ("cardiovascular-system", "nervous-system", "visceral-systems")
 COLLECTIONS = {
     "body-surface": "7:Regions of human body", "skeletal-system": "1:Skeletal system",
     "muscular-system": "3:Muscular system", "muscular-insertions": "2:Muscular insertions",
+    "cardiovascular-system": "4:Cardiovascular system", "nervous-system": "5:Nervous system",
+    "visceral-systems": "6:Visceral systems",
 }
 REFERENCES = {
     "body-surface": [252, 128, 282684], "skeletal-system": [437, 253, 586989],
     "muscular-system": [447, 232, 3720426], "muscular-insertions": [441, 221, 42520],
+    "cardiovascular-system": [469, 285, 1239586], "nervous-system": [129, 73, 532315],
+    "visceral-systems": [87, 83, 364255],
 }
 COMPONENTS = {
     "body-surface": "Body regions, skin and accessories",
     "skeletal-system": "Bone, cartilage, ligaments and teeth",
     "muscular-system": "Muscles and anatomical objects shared with other source collections",
     "muscular-insertions": "Muscle attachments on source skeletal structures",
+    "cardiovascular-system": "Vascular meshes, source vessel splines and heart geometry",
+    "nervous-system": "Nervous-system meshes and source nerve splines",
+    "visceral-systems": "Source visceral organs and associated geometry",
 }
 SIDES = {"left": "l", "right": "r"}
 LANDMARKS = {
@@ -77,6 +86,23 @@ LANDMARKS = {
             "left-knee": "Origin of vastus medialis.l", "lower-leg": "Tibialis anterior on lateral surface of tibia.l",
             "left-foot": "Abductor hallucis on proximal phalanx of 1st finger.l",
         }.items()
+    },
+    "cardiovascular-system": {
+        "head": ["Middle cerebral artery.l"], "neck": ["Internal carotid artery.l"],
+        "upper-arm": ["Brachial artery.l"], "forearm": ["Radial artery.l"],
+        "chest": ["Heart"], "thigh": ["Femoral artery.l"], "lower-leg": ["Anterior tibial artery.l"],
+        "left-foot": ["Medial plantar artery.l"],
+    },
+    "nervous-system": {
+        "head": ["Cerebellum.l.001"], "neck": ["Superior trunk of brachial plexus.r"],
+        "right-shoulder": ["Suprascapular nerve.r"], "upper-arm": ["Radial nerve.r"],
+        "forearm": ["Deep branch of radial nerve.r"], "right-hand": ["Dorsal digital branches of ulnar nerve.r"],
+        "chest": ["Lateral pectoral nerve.r"], "pelvis": ["Lumbal plexus.r"],
+        "lower-leg": ["Lumbal plexus.r.001"],
+    },
+    "visceral-systems": {
+        "chest": ["Superior lobe of left lung"], "abdomen": ["Kidney.l", "Stomach.001"],
+        "pelvis": ["Urinary bladder"],
     },
 }
 EXPORT_OPTIONS = {
@@ -159,10 +185,26 @@ def file_record(path):
 
 def object_record(obj, paths, groups):
     slots = [slot.material.name if slot.material else None for slot in obj.material_slots]
+    curve = {}
+    if obj.type == "CURVE":
+        data = obj.data
+        splines = []
+        for spline in data.splines:
+            controls = spline.bezier_points if spline.type == "BEZIER" else spline.points
+            radii = [p.radius for p in controls]
+            splines.append({"type": spline.type, "control_points": len(controls),
+                            "radius_range": [min(radii), max(radii)] if radii else None,
+                            "cyclic": spline.use_cyclic_u})
+        curve = {"source_curve": data.name, "bevel_depth_m": data.bevel_depth,
+                 "bevel_resolution": data.bevel_resolution, "resolution_u": data.resolution_u,
+                 "bevel_mode": data.bevel_mode, "cap_ends": data.use_fill_caps, "splines": splines,
+                 "taper_object": data.taper_object.name if data.taper_object else None,
+                 "bevel_object": data.bevel_object.name if data.bevel_object else None}
     return {
         "source_name": obj.name, "type": obj.type, "collection_paths": paths[obj],
         "source_root_collections": groups[obj], "source_mesh": obj.data.name if obj.type == "MESH" else None,
         "source_mesh_users": obj.data.users if obj.type == "MESH" else None, "materials": slots,
+        **({"curve": curve} if curve else {}),
         "parent": obj.parent.name if obj.parent else None, "world_matrix": [list(row) for row in obj.matrix_world],
         "local_scale": list(obj.scale), "world_determinant": obj.matrix_world.to_3x3().determinant(),
         "hide_viewport": obj.hide_viewport, "hide_render": obj.hide_render, "hide_local": obj.hide_get(),
@@ -180,7 +222,10 @@ def object_record(obj, paths, groups):
                        **({"thickness": mod.thickness, "offset": mod.offset}
                           if mod.type == "SOLIDIFY" else {}),
                        **({"operation": mod.operation, "solver": mod.solver, "operand_type": mod.operand_type}
-                          if mod.type == "BOOLEAN" else {})}
+                          if mod.type == "BOOLEAN" else {}),
+                       **({"node_group": mod.node_group.name,
+                           "nodes": sorted(node.bl_idname for node in mod.node_group.nodes)}
+                          if mod.type == "NODES" and mod.node_group else {})}
                       for mod in obj.modifiers],
     }
 
@@ -252,15 +297,18 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
     for obj in objects:
         record = source_records[obj].copy()
         records.append(record)
-        if obj.type != "MESH":
+        if obj.type not in {"MESH", "CURVE"}:
             if layer == "muscular-insertions" and obj.type == "CAMERA":
                 record.update(status="excluded", reason="Source camera, not anatomical geometry")
+            elif layer == "cardiovascular-system" and obj.type == "EMPTY" and obj.instance_type == "NONE":
+                record.update(status="excluded", reason="Non-instancing source empty without surface geometry")
             else:
                 record.update(status="unresolved", reason="Non-mesh member requires explicit review")
             continue
-        record["base"] = mesh_stats(obj.data)
-        record["base_zero_area_polygons"] = sum(poly.area == 0 for poly in obj.data.polygons)
-        used_meshes.add(obj.data)
+        if obj.type == "MESH":
+            record["base"] = mesh_stats(obj.data)
+            record["base_zero_area_polygons"] = sum(poly.area == 0 for poly in obj.data.polygons)
+            used_meshes.add(obj.data)
         try:
             clone = copies[obj]
             evaluated = clone.evaluated_get(graph)
@@ -269,11 +317,18 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
                     "Temporary graph changed source world transform")
             require(abs(matrix.to_3x3().determinant()) > 1e-12, "Singular world transform")
             require(not clone.instance_collection, "Collection instance needs explicit review")
-            require(all(mod.type in {"SOLIDIFY", "MIRROR", "SUBSURF", "BOOLEAN"} and
+            if obj.type == "CURVE":
+                require(not (clone.data.bevel_object or clone.data.taper_object),
+                        "Curve bevel/taper dependency requires explicit evaluation")
+            allowed = {"SOLIDIFY", "MIRROR", "SUBSURF", "BOOLEAN"}
+            if layer == "nervous-system" and obj.name == "Optic chiasm.l.001":
+                allowed.add("NODES")  # Inspected Auto Smooth group has no object/collection dependencies.
+            require(all(mod.type in allowed and
                         (mod.type != "BOOLEAN" or (mod.operand_type == "OBJECT" and mod.object))
                         for mod in clone.modifiers if mod.show_viewport), "Unsupported modifier dependency")
             key = (obj.data, tuple(record["materials"]))
-            reusable = not any(mod.show_viewport for mod in clone.modifiers) and obj.data.shape_keys is None
+            reusable = (obj.type == "MESH" and not any(mod.show_viewport for mod in clone.modifiers)
+                        and obj.data.shape_keys is None)
             mesh = cache.get(key) if reusable else None
             if mesh is None:
                 mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=graph)
@@ -284,10 +339,16 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
                 if reusable:
                     cache[key] = mesh
             record["evaluated"] = mesh_stats(mesh)
-            if not len(mesh.loop_triangles) and not record["base"]["triangles"]:
+            if obj.type == "CURVE" and len(mesh.vertices):
+                record["curve"]["evaluated_world_bounds_m"] = bounds(points(mesh, matrix))
+            if obj.name == "BezierCurve.132" and obj.type == "CURVE" and not len(mesh.loop_triangles):
+                record.update(status="excluded", reason="Unlabelled surface-free source path; anatomical role unverified")
+                bpy.data.meshes.remove(mesh)
+                continue
+            if obj.type == "MESH" and not len(mesh.loop_triangles) and not record["base"]["triangles"]:
                 record.update(status="excluded", reason="Empty source and evaluated mesh")
                 continue
-            require(len(mesh.loop_triangles), "Nonempty source became empty after evaluation")
+            require(len(mesh.loop_triangles), "Source produced no evaluated surface geometry")
             name = "atlas_" + hashlib.sha256(obj.name.encode("utf-8")).hexdigest()[:24]
             require(name not in expected, "Duplicate technical node name")
             node = bpy.data.objects.new(name, mesh)
@@ -299,7 +360,7 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
                           evaluated_material_triangles=[{"material": mat, "triangles": n}
                                                         for mat, n in material_counts(mesh).items()])
             expected[name] = {"mesh": mesh, "matrix": matrix, "materials": material_counts(mesh),
-                              "source_name": obj.name}
+                              "source_name": obj.name, "curve_derived": obj.type == "CURVE"}
             if obj.parent:
                 parent_pose = obj.parent.matrix_world @ obj.matrix_parent_inverse @ obj.matrix_basis
                 record["parent_recomposition_delta"] = float(np.max(abs(
@@ -358,6 +419,14 @@ def evaluate_layer(layer, objects, source_records, source_scene, report, materia
             [summary["mesh_objects"], summary["source_meshes"], summary["base"]["triangles"]], REFERENCES[layer]
         )],
     ))
+    if layer in SYSTEM_LAYERS:
+        curves = [r for r in records if "curve" in r]
+        report["source_types"] = dict(Counter(r["type"] for r in records))
+        report["curve_summary"] = {
+            "count": len(curves), "evaluated": sum("evaluated" in r for r in curves),
+            "exported": sum(r["status"] == "included" for r in curves),
+            "triangles": sum(r["evaluated"]["triangles"] for r in curves if r["status"] == "included"),
+        }
     return export, expected
 
 
@@ -377,6 +446,12 @@ def coverage(records, bindings, mapping, layer, asset):
             "nodes": [],
         })
         entry["layers"].append(layer)
+        if layer in SYSTEM_LAYERS:
+            entry["source_object_type"] = record["type"]
+            entry["source_parent"] = record["parent"]
+            if "curve" in record:
+                entry["source_curve"] = record["curve"]["source_curve"]
+                entry["conversion"] = "Evaluated Blender curve surface to mesh"
         entry["nodes"].append({"layer": layer, "asset_revision": asset["sha256"],
                                "asset": asset["file"], "node_name": name, **bindings[name]})
 
@@ -384,7 +459,8 @@ def coverage(records, bindings, mapping, layer, asset):
 def preview(directory, title, projections, horizontal=0, reverse=False, crop=None):
     """Orthographic technical point projections. Keep these separate from publication renders."""
     size = 720
-    colors = [(0.06, 0.46, 0.70), (0.83, 0.34, 0.09)]
+    colors = [(0.06, 0.46, 0.70), (0.83, 0.34, 0.09), (0.15, 0.55, 0.18), (0.50, 0.20, 0.58),
+              (0.75, 0.10, 0.13), (0.18, 0.25, 0.66), (0.50, 0.38, 0.14)]
     image = np.ones((size, size, 4), dtype=np.float32)
     x0, x1, z0, z1 = crop or (-0.91, 0.91, -0.035, 1.785)
     for coords, color in zip(projections, colors):
@@ -468,6 +544,36 @@ def validate_muscular_pairs(reference, validation, projections, mapping, report)
     }
 
 
+def validate_system_pairs(references, validation, projections, mapping):
+    landmarks = {layer: result["landmarks"] for layer, result in validation["layers"].items()}
+    placements = defaultdict(list, {key: row["nodes"].copy() for key, row in mapping["source_objects"].items()})
+    for directory, layers in zip(references, (SURFACE_LAYERS, MUSCULAR_LAYERS)):
+        previous = json.loads((directory / "validation-report.json").read_bytes())
+        previous_mapping = json.loads((directory / "selection-mapping.json").read_bytes())
+        for layer in layers:
+            path = directory / f"{layer}.glb"
+            revision = digest(path)
+            bindings = {}
+            for ref, row in previous_mapping["source_objects"].items():
+                for node in row["nodes"]:
+                    if node["layer"] != layer:
+                        continue
+                    bindings[row["source_object"]] = node["node_name"]
+                    placements[ref].append({**node, "asset": path.name, "asset_revision": revision})
+            landmarks[layer], projections[layer], _ = read_reference_layer(
+                path, bindings, previous["layers"][layer]["landmarks"], {}
+            )
+    mapping["cross_layer_overlaps"] = [
+        {"source_ref": ref, "placements": nodes}
+        for ref, nodes in sorted(placements.items()) if len({node["layer"] for node in nodes}) > 1
+    ]
+    validation["relative_landmark_offsets"] = {
+        f"{a} + {b}": compare_landmark_layers(landmarks[a], landmarks[b])
+        for a, b in combinations(landmarks, 2)
+        if (a in SYSTEM_LAYERS or b in SYSTEM_LAYERS) and landmarks[a].keys() & landmarks[b].keys()
+    }
+
+
 def write_summary(path, report, task):
     lines = [f"# Task {task} baseline validation", "", f"**Status:** {report['status']}", "",
              f"- World-space vertex tolerance: {POSITION_TOLERANCE:g} m.",
@@ -501,8 +607,9 @@ def run():
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--working", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--layers", choices=("surface-skeleton", "muscular"), default="surface-skeleton")
+    parser.add_argument("--layers", choices=("surface-skeleton", "muscular", "systems"), default="surface-skeleton")
     parser.add_argument("--reference-baseline", type=Path, help="Validated surface/skeleton baseline for muscular export")
+    parser.add_argument("--reference-muscular", type=Path, help="Validated muscular baseline for systems export")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     require(bpy.app.background and bpy.app.version[:2] == (5, 3)
             and "--factory-startup" in sys.argv and "--disable-autoexec" in sys.argv,
@@ -514,14 +621,17 @@ def run():
             "Working and output directories must stay under their ignored Clinora-Assets roots")
     require(not output.exists(), f"Output already exists: {output}. Choose a fresh output directory.")
     muscular = args.layers == "muscular"
-    target_layers = MUSCULAR_LAYERS if muscular else SURFACE_LAYERS
-    task = "15.2B" if muscular else "15.2A"
-    require(muscular == (args.reference_baseline is not None), "Provide --reference-baseline for muscular export only")
-    reference = args.reference_baseline.resolve(strict=True) if muscular else None
-    if reference:
-        require(reference.is_relative_to(root / "exports") and not output.is_relative_to(reference),
+    systems = args.layers == "systems"
+    target_layers = SYSTEM_LAYERS if systems else MUSCULAR_LAYERS if muscular else SURFACE_LAYERS
+    task = "15.2C" if systems else "15.2B" if muscular else "15.2A"
+    require((muscular or systems) == (args.reference_baseline is not None),
+            "Provide --reference-baseline for muscular and systems exports")
+    require(systems == (args.reference_muscular is not None), "Provide --reference-muscular for systems export only")
+    references = [p.resolve(strict=True) for p in (args.reference_baseline, args.reference_muscular) if p]
+    for directory in references:
+        require(directory.is_relative_to(root / "exports") and not output.is_relative_to(directory),
                 "Use an independent output path outside the reference baseline")
-    reference_before = reference_files(reference) if reference else []
+    reference_before = {str(directory): reference_files(directory) for directory in references}
     before = digest(source)
     require(before == SOURCE_DIGEST, f"Unexpected original SHA-256: {before}")
     notice = source.with_name("Licence.txt")
@@ -541,7 +651,7 @@ def run():
                              "notice": file_record(notice), "release_record": "https://zenodo.org/records/4953712",
                              "metadata_license": "CC BY 4.0", "bundled_base_notice": "BodyParts3D CC BY-SA 2.1 Japan",
                              "components": {layer: COMPONENTS[layer] for layer in target_layers},
-                             "unresolved": "Per-object upstream authorship and redistribution rights for both layers and evaluation dependencies remain unverified."},
+                             "unresolved": "Per-object upstream authorship and redistribution rights for export layers and evaluation dependencies remain unverified."},
               "coordinate_frame": {"unit": "metre", "source_up": "+Z", "glb_up": "+Y",
                                    "glb_from_source": "[x, z, -y]", "handedness": "right-handed",
                                    "origin": "original scene origin", "scale": 1},
@@ -649,14 +759,27 @@ def run():
                             bpy.data.meshes.remove(mesh)
         require(all(r["status"] == "passed" for r in validation["layers"].values()), "One or more layers failed")
         if muscular:
-            validate_muscular_pairs(reference, validation, projections, mapping, report)
+            validate_muscular_pairs(references[0], validation, projections, mapping, report)
+        elif systems:
+            validate_system_pairs(references, validation, projections, mapping)
         else:
             surface, bones = (validation["layers"][layer]["landmarks"] for layer in SURFACE_LAYERS)
             validation["relative_landmark_offsets"] = compare_landmark_layers(surface, bones)
         if projections:
             previews = validation["previews"] = []
             try:
-                if muscular:
+                if systems:
+                    for layer in SYSTEM_LAYERS:
+                        coords = projections[layer]
+                        previews += [preview(run_dir, f"{layer}-front", [coords]),
+                                     preview(run_dir, f"{layer}-side", [coords], horizontal=1),
+                                     preview(run_dir, f"skeleton-{layer}", [projections["skeletal-system"], coords])]
+                    previews += [preview(run_dir, "seven-layer-alignment", [projections[k] for k in COLLECTIONS]),
+                                 preview(run_dir, "muscular-nervous-overlay",
+                                         [projections["muscular-system"], projections["nervous-system"]]),
+                                 preview(run_dir, "nerve-forearm-closeup", [projections["nervous-system"]],
+                                         crop=(-0.35, -0.07, 0.68, 1.13))]
+                elif muscular:
                     muscle, insertions = (projections[layer] for layer in MUSCULAR_LAYERS)
                     bones = projections["skeletal-system"]
                     previews += [preview(run_dir, "muscle-front", [muscle]),
@@ -687,10 +810,12 @@ def run():
         report["source_sha256_after"] = after
         if after != before:
             validation.update(status="failed", error="Source digest changed")
-        if reference:
+        if references:
             try:
-                require(reference_files(reference) == reference_before, "Reference baseline changed")
-                report["verified_reference_files"] = reference_before
+                require(all(reference_files(directory) == reference_before[str(directory)] for directory in references),
+                        "Reference baseline changed")
+                report["verified_reference_files"] = (reference_before if systems
+                                                      else reference_before[str(references[0])])
             except (OSError, ValueError) as error:
                 validation.update(status="failed", error=str(error))
         write_json(candidate / "export-report.json", report)

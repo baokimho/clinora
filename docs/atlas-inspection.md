@@ -51,3 +51,23 @@ The 86 external insertion references were parent poses for 371 objects. The pipe
 Blender reimport removed 146 duplicate indexed faces across six intercostal objects. Direct GLB checks confirmed the full source triangle multiset and winding before importer cleanup. Unique triangle geometry survived reimport and the GLBs retained the baseline counts. The four layer pairs preserved their tested regional offsets within 40 µm, with a largest measured change of 0.02371 µm. Nine additional offsets from insertion landmarks to source parent-bone pivots changed by at most 0.01115 µm. The positions give technical baseline evidence. They do not verify clinical attachments, authoritative anatomical IDs, shader parity, or browser picking.
 
 A fresh run of the default two-layer workflow reproduced both 15.2A GLBs byte for byte and passed the geometry, mapping, selection, and offset checks. The original 15.2A manifest and every file it lists retained their checksums.
+
+## Task 15.2C follow-up
+
+The live mesh inventory matched the archived 15.1 data. For Cardiovascular System, 1,239,529 is the source polygon count and 1,239,586 is the tessellated triangle count. For Visceral Systems, the corresponding values are 364,091 and 364,255. Nervous System has 532,315 source mesh triangles.
+
+| Layer | Mesh / curve / empty source objects | Exported nodes | Curve-derived triangles | Total placed triangles | GLB bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cardiovascular System | 469 / 3 / 10 | 467 | 1,458,480 | 2,698,066 | 58,517,872 |
+| Nervous System | 129 / 46 / 0 | 174 | 174,240 | 709,465 | 9,601,556 |
+| Visceral Systems | 87 / 0 / 0 | 87 | 0 | 804,579 | 16,593,964 |
+
+Two vascular curves and 46 nerve curves produced evaluated surfaces with authored bevel and radius. The pipeline compared every oriented triangle of those surfaces after GLB reimport. Curve surface Z extents were 0.00302–1.70156 m for the vessels and 0.01162–1.50398 m for the nerves in the source frame. The unlabelled `BezierCurve.132` evaluates to a face-free path. Its anatomical role remains unresolved, and the baseline adds no thickness. The other exclusions were ten non-instancing empties, four face-free label meshes, and the face-free `Optic chiasm.l.001` mesh. Its inspected Auto Smooth Geometry Nodes group has no object inputs or surface-generation nodes. No new runtime resources are required.
+
+All 728 new nodes were independently selectable after reimport. The largest vertex deviation was 0.122 µm against 20 µm. The 55 regional offset comparisons across 15 layer pairs stayed below 0.019 µm against 40 µm. Two new shared source objects, the left and right `External anal sphincter` placements, bring the four earlier overlaps to six. All placements remain mapped. Identifying overlaps between separate authored vessel meshes and curves, clinical review, shader parity, and browser picking remain open.
+
+The skeletal overlay and forearm close-up show the source's asymmetric peripheral nerve coverage. The baseline retains that asymmetry. The point projections show placement and branch extent, while occlusion and material appearance need separate verification.
+
+The 15.2C regression re-exported the four earlier layers into fresh directories. Body Surface, Skeletal System, and Muscular System matched byte for byte. Muscular Insertions differed by 158 bytes in one `TEXCOORD_0` accessor for `Extensor pollicis longus-Ulnar insertion.l`. The largest change across 155 float32 UV components was 2.3842 × 10⁻⁷. The GLB JSON, position, index and normal buffers, and Blender validation results matched. The source of that UV variation remains unconfirmed. All earlier baseline files retained their checksums.
+
+A second systems export reproduced all three new GLBs byte for byte. A separate Blender factory-startup process, with no source file open, imported each of them and confirmed the node selections and placed triangle counts.
