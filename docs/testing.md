@@ -27,7 +27,7 @@ Check Clinora titles and account surfaces, legacy guest storage on reload, exist
 
 ## Atlas verification
 
-- For Task 15, use the [asset validation checks](atlas-asset-pipeline.md#export-and-reimport-checks) and [benchmark protocol](atlas-performance.md). Record desktop and real-phone evidence separately from learning trials.
+- For Task 15, use the [isolated viewer and browser checks](../prototypes/atlas/README.md#check), [asset validation checks](atlas-asset-pipeline.md#export-and-reimport-checks), and [benchmark protocol](atlas-performance.md). Record desktop and real-phone evidence separately from learning trials.
 - For the viewer, verify [layer interaction](anatomy-atlas.md#layer-loading-and-interaction). Test both defaults at 100%, each alone, multiple opacity combinations, both hidden, camera and viewer reset, independent retry and late-load visibility. For later picking, exercise eligibility, isolation, shared-material highlights and accessible alternatives.
 - Check GLB requests and package contents separately. Match each delivered placement to source membership and verify that the default payload excludes dedicated reproductive geometry.
 - Inspect requests for revision mismatches, duplicate in-flight loads and resident or evicted reactivation. Verify that exit releases owned resources, listeners and render loops while resources shared with another consumer remain valid.

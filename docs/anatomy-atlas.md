@@ -29,7 +29,7 @@ Load additional assets for explicit activation, search, learning activities, pre
 
 Future picking follows active layers and isolation. Hidden or zero-opacity anatomy cannot intercept ordinary selection. **Explore** considers eligible visible structures, **Focus Layer** restricts candidates to an active system, and **Select Through** reaches deeper structures without a skin dependency. Keep highlights independent even when placements share meshes or materials. Provide written selection feedback and keyboard access.
 
-Tasks 15.2A–15.2C verified independent selectable placements in Blender, with technical mappings and unresolved anatomical IDs. Browser picking, anatomy review, extended loading and device performance remain open. See the [inspection record](atlas-inspection.md#task-152c-follow-up).
+Tasks 15.2A–15.2C verified independent selectable placements in Blender, with technical mappings and unresolved anatomical IDs. The owner accepted the [15.3A prototype](../prototypes/atlas/README.md) for technical feasibility with two inspected systems and separate controls. Browser picking, anatomy review, extended loading and device performance remain open. See the [inspection record](atlas-inspection.md#task-152c-follow-up).
 
 ## Reproductive Anatomy
 

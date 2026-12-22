@@ -113,14 +113,14 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 15 · Full-Body 3D Technical Feasibility
 
 - [ ] Dev · Cần 14.
-- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A–15.2C. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng và bảy baseline GLB nội bộ. Task 15 đang thực hiện. Cấu hình ứng viên cho 15.3A là hệ cơ và hệ xương. Chưa đo benchmark trên thiết bị.
+- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A–15.2C. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng và bảy baseline GLB nội bộ. Chủ sản phẩm đã chấp nhận [15.3A](../prototypes/atlas/README.md) ở phạm vi prototype kỹ thuật với hệ cơ và hệ xương. Task 15 đang thực hiện. Chưa bắt đầu 15.3B và chưa đo benchmark trên thiết bị.
 - **Phạm vi.** Thử nội bộ toàn thân đa lớp trước 1G, giữ nguyên Blender gốc. Năm vùng chi dưới thuộc giả thuyết nội dung ở nhánh học viên. Năm bước dưới đây thuộc cùng Task 15.
 
 | Bước | Thực hiện và bằng chứng cần lưu |
 |---|---|
 | 15.1 · Full Model Inspection | Đọc bằng Blender Python và tắt tự chạy mã nhúng. Kiểm kê scene, cây collection, object, mesh, đỉnh, polygon, tam giác, vật liệu, texture, modifier, mesh dùng chung, transform phản chiếu, scale âm, curve, phụ thuộc ngoài và quan hệ lớp. Ghi giới hạn số liệu đã đánh giá, rủi ro export, phiên bản và SHA-256 nguồn trước/sau. |
 | 15.2 · Full-body Asset Processing | Thử pipeline GLB toàn thân với Body Surface và bộ xương trước. Chuẩn bị tài sản tải độc lập, phụ thuộc chia sẻ và ánh xạ đúng revision. So kết quả nhập lại về hệ tọa độ, tỷ lệ, mốc, ranh giới và khả năng chọn độc lập. Kiểm tra từng lớp trước khi mở rộng. Lưu baseline hình học và kích thước trước tối ưu. Theo [quy trình tài sản](atlas-asset-pipeline.md). |
-| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript, Vite, Three.js và React Three Fiber trong prototype riêng. Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. Xem bốn bước nội bộ bên dưới. |
+| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript, Vite, Three.js và React Three Fiber trong [prototype riêng](../prototypes/atlas/README.md). Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. Xem bốn bước nội bộ bên dưới. |
 | 15.4 · Performance Instrumentation | Đo riêng lượt vào ban đầu, tải thêm và bật lại lớp theo [giao thức đo](atlas-performance.md). Ghi kích thước tệp, byte thực truyền, cache, mốc render và chọn, thời gian decode và chuẩn bị GPU nếu đo được, FPS, frame time, tam giác, draw calls, độ trễ chọn, bộ nhớ và giải phóng tài nguyên. Ghi phương pháp và giới hạn đo. |
 | 15.5 · Benchmark and Evaluation | Đo tải lạnh và ấm với cơ riêng, xương riêng, cơ cùng xương và cấu trúc hỗ trợ có lý do. Thử thêm lớp đủ điều kiện, opacity, chọn xuyên, zoom gần, bật/tắt, lỗi/thử lại và năm vòng đóng/mở. Đo MSI GF63 Thin 11UC, tablet, điện thoại phổ biến và điện thoại yếu hơn. Giữ ít nhất ba lượt mỗi cấu hình trên từng máy. |
 
