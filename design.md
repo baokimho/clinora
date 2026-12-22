@@ -23,6 +23,10 @@ Keep navigation in the left sidebar, a large interactive 3D workspace in the cen
 
 On tablet, make side panels collapsible. On phones, prioritise the viewer and place details and layer controls in accessible bottom sheets or collapsible panels. Keep camera reset, selection, and the 2D or semantic-list alternative reachable. Restore focus to the invoking control when a panel closes. See the [Atlas specification](docs/anatomy-atlas.md) for planned capabilities.
 
+Open the default Atlas with full-body Body Surface visible at 100% opacity. Once an internal layer has loaded and is visible, the surface may fade into an orientation reference. Try approximately 10–20% opacity in visual testing before choosing a value. Keep manual opacity and hide or restore controls available and give those choices precedence. Let an isolation action hide the surface when appropriate. Restore the appropriate previous surface state when all internal layers are off.
+
+Show loading, failure, and retry by layer while keeping existing controls usable. If the default surface fails, offer retry and the accessible alternative. Provide a keyboard-reachable way to select the reference surface explicitly. Keep **Reset camera** separate from **Reset viewer**. Reset camera changes the viewpoint only. Reset viewer restores the initial layer configuration. See the [interaction rules](docs/anatomy-atlas.md#layer-loading-and-interaction).
+
 ## Proposed pain-location exercise
 
 1. Explore the lower limb with text, model audio and a region highlight. Allow a keyboard-accessible list as an alternative to rotation and touch.

@@ -22,6 +22,12 @@ Use dataset-independent anatomical IDs with hierarchy and laterality. A versione
 
 Use a single full-body coordinate frame. The inspected model is metric with unit scale 1. Record source and export units, up and forward axes, origin, handedness, and the conversion applied. Preserve world placement across layers and asset revisions. Use the same conversion for every layer and avoid recentering a layer independently. Keep export-specific metadata outside vocabulary and learning rules. A GLB can contain multiple structures. Use separate, replaceable geometry versions with matching mappings, whichever grouping benchmarks support.
 
+## Layer delivery and revisions
+
+Support [on-demand loading](../ARCHITECTURE.md#approved-atlas-loading-and-resource-lifecycle) with independently addressable assets and explicit shared dependencies. Default entry resolves the full-body Body Surface and only its required dependencies. Layer activation can reuse compatible shared assets across requests. Preserve the common coordinate transform and alignment for independently loaded layers and for future regional subdivisions.
+
+One layer can reference several assets, and an asset can serve several layers. The two Task 15.2A GLBs are experimental baselines. Packaging remains open. Resolve the relevant asset revisions and matching selection mappings together so cached data and late responses cannot introduce incompatible bindings. Changing the package layout, region grouping, or geometry revision preserves stable learning IDs.
+
 ## Export and reimport checks
 
 1. Start with body surface and the skeletal system at full-body extent. Preserve a baseline before optimizing. Record geometry and file sizes by export, and retain the settings needed to reproduce it.

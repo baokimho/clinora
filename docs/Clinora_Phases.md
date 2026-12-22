@@ -119,10 +119,10 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 | Bước | Thực hiện và bằng chứng cần lưu |
 |---|---|
 | 15.1 · Full Model Inspection | Đọc bằng Blender Python và tắt tự chạy mã nhúng. Kiểm kê scene, cây collection, object, mesh, đỉnh, polygon, tam giác, vật liệu, texture, modifier, mesh dùng chung, transform phản chiếu, scale âm, curve, phụ thuộc ngoài và quan hệ lớp. Ghi giới hạn số liệu đã đánh giá, rủi ro export, phiên bản và SHA-256 nguồn trước/sau. |
-| 15.2 · Full-body Asset Processing | Thử pipeline GLB toàn thân với bề mặt và bộ xương trước. So kết quả nhập lại về hệ tọa độ, tỷ lệ, mốc, ranh giới và khả năng chọn độc lập. Mở rộng sang các lớp còn lại sau khi kiểm tra từng lớp. Lưu baseline hình học và kích thước tệp trước tối ưu, rồi so sánh. Theo [quy trình tài sản](atlas-asset-pipeline.md). |
-| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript và Vite riêng. Đánh giá tương thích Three.js và React Three Fiber. Thử render toàn thân, xoay, zoom, pan, reset camera, bật nhiều lớp, chọn và highlight bằng chuột hoặc cảm ứng. Kiểm tra căn chỉnh. Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. |
-| 15.4 · Performance Instrumentation | Đo kích thước tệp, byte thực truyền, tải lạnh và tải ấm, thời gian đến khi tương tác được, FPS, phân bố frame time, tam giác, draw calls, độ trễ chọn, bộ nhớ nếu đo được và giải phóng tài nguyên. Ghi phương pháp, cấu hình và giới hạn đo. |
-| 15.5 · Benchmark and Evaluation | Thử một lớp, nhiều lớp, tất cả lớp khả dụng, zoom gần, bật/tắt lặp lại và năm vòng đóng/mở. Đo MSI GF63 Thin 11UC, điện thoại phổ biến và điện thoại yếu hơn. Giữ ít nhất ba lượt mỗi cấu hình trên từng máy. So trước/sau tối ưu khi có. |
+| 15.2 · Full-body Asset Processing | Thử pipeline GLB toàn thân với Body Surface và bộ xương trước. Chuẩn bị tài sản tải độc lập, phụ thuộc chia sẻ và ánh xạ đúng revision. So kết quả nhập lại về hệ tọa độ, tỷ lệ, mốc, ranh giới và khả năng chọn độc lập. Kiểm tra từng lớp trước khi mở rộng. Lưu baseline hình học và kích thước trước tối ưu. Theo [quy trình tài sản](atlas-asset-pipeline.md). |
+| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript và Vite riêng. Đánh giá tương thích Three.js và React Three Fiber. Vào với Body Surface toàn thân, tải lớp khác theo yêu cầu và thử hiển thị đồng thời. Kiểm tra căn chỉnh, xoay, zoom, pan, hai kiểu reset, chọn và highlight bằng chuột hoặc cảm ứng, chọn xuyên lớp tham chiếu, lỗi tải và bật/tắt nhanh. Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. |
+| 15.4 · Performance Instrumentation | Đo riêng lượt vào ban đầu, tải thêm và bật lại lớp theo [giao thức đo](atlas-performance.md). Ghi kích thước tệp, byte thực truyền, cache, mốc render và chọn, thời gian decode và chuẩn bị GPU nếu đo được, FPS, frame time, tam giác, draw calls, độ trễ chọn, bộ nhớ và giải phóng tài nguyên. Ghi phương pháp và giới hạn đo. |
+| 15.5 · Benchmark and Evaluation | Thử tải lạnh và ấm với Body Surface, tải thêm và bật lại lớp, chọn qua lớp trong suốt, nhiều lớp, tất cả lớp khả dụng, zoom gần, bật/tắt nhanh, lỗi/thử lại, thoát khi đang tải và năm vòng đóng/mở. Đo MSI GF63 Thin 11UC, điện thoại phổ biến và điện thoại yếu hơn. Giữ ít nhất ba lượt mỗi cấu hình trên từng máy. So trước/sau tối ưu khi có. |
 
 - **Nghiệm thu.** Có báo cáo theo từng máy và tổ hợp lớp, ngưỡng ghi trước, log từng lượt và N/A có lý do. Đề xuất lớp đủ điều kiện, cần giảm tải hoặc cần 2D. Dùng [giao thức đo](atlas-performance.md). Bằng chứng kỹ thuật không thay thế khảo sát nhu cầu, kết quả học hoặc đánh giá thương mại.
 
@@ -177,14 +177,14 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 22 · Render một cảnh
 
 - [ ] Dev · Cần 21.
-- **Thực hiện.** Dùng kết quả tương thích ở 15 để chọn renderer với Vite hiện có. Nạp lớp toàn thân đã duyệt theo nhu cầu. Cung cấp trạng thái tải, lỗi, thử lại và đường chuyển 2D.
-- **Nghiệm thu.** Các lớp được bật khớp hệ tọa độ trên desktop và điện thoại thật. Tải hỏng, thiết bị thiếu WebGL hoặc mất context có lối ra.
+- **Thực hiện.** Dùng kết quả tương thích ở 15 để chọn renderer với Vite hiện có. Vào mặc định với Body Surface toàn thân ở 100%. Nạp lớp được duyệt khác theo yêu cầu. Cung cấp trạng thái tải, lỗi, thử lại và đường chuyển 2D.
+- **Nghiệm thu.** Chỉ tải Body Surface và phụ thuộc cần thiết khi vào mặc định. Tương tác được khi các lớp khác chưa tải. Các lớp được bật khớp hệ tọa độ trên desktop và điện thoại thật. Tải hỏng, thiết bị thiếu WebGL hoặc mất context có lối ra.
 
 #### 23 · Điều khiển và chọn vùng
 
 - [ ] Dev · Cần 22.
 - **Thực hiện.** Thêm xoay, zoom, pan, reset camera, phân biệt kéo và chạm, chọn lại và bỏ chọn. Chỉ bật lớp đã có dữ liệu duyệt. Tránh bắt chọn lớp bị ẩn.
-- **Nghiệm thu.** Chọn chính xác từng đích học đã duyệt. Chạm sát biên, kéo rồi thả, đổi lớp và resize không chọn nhầm hoặc giữ vùng vô hiệu.
+- **Nghiệm thu.** Chọn chính xác từng đích học, kể cả xuyên lớp tham chiếu và khi cô lập. Có cách chọn bề mặt rõ ràng. Chạm sát biên, kéo rồi thả, đổi lớp và resize không chọn nhầm hoặc giữ vùng vô hiệu. Reset camera giữ thiết lập lớp và lựa chọn. Reset viewer khôi phục lớp mặc định.
 
 #### 24 · Đồng bộ ba đường truy cập
 
@@ -196,7 +196,7 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 
 - [ ] QA · Cần 24.
 - **Thực hiện.** Hủy tải muộn khi thoát. Giải phóng tài nguyên do cảnh sở hữu, listener và vòng render. So sánh 5 lần vào/ra với log 15. Kiểm tra 360 px, 430 px và desktop.
-- **Nghiệm thu.** Có báo cáo trước/sau, không còn scene chạy nền hay tăng bộ nhớ liên tục đã biết. Nếu vượt ngưỡng, tối ưu asset hoặc quay về 2D.
+- **Nghiệm thu.** Có báo cáo trước/sau về tải thêm, bật lại và dọn tài nguyên. Xác nhận không có yêu cầu trùng đồng thời, kết quả tải cũ hiện sai, tài nguyên dùng chung bị giải phóng sớm, scene chạy nền hay tăng bộ nhớ liên tục đã biết. Nếu vượt ngưỡng, tối ưu asset hoặc quay về 2D.
 
 **Chốt Phase 2.** Nền tảng hỗ trợ toàn thân. Các lớp được bật theo quyết định 1G. Mỗi đích học đã duyệt có kết quả tương đương trên 3D, 2D và bàn phím.
 
