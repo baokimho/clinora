@@ -2,7 +2,7 @@
 
 **Learn. Practice. Care.** · Cập nhật Atlas toàn thân · 21/12/2026 · Mốc đối chiếu `main@fb638e2` · Mốc kế hoạch gốc `main@dc04f01`
 
-Dành cho Kim và agent phát triển. 54 đầu việc theo [roadmap](../ROADMAP.md). Mã việc dùng để theo dõi tiến độ, tách riêng mã lesson. Đã xong 00, 01, 10, 13, 14 (chỉ cho phát triển và thử nội bộ). Task 11 sẵn sàng. Task 15 đang thực hiện. Đã hoàn thành bước kiểm kê 15.1, chưa bắt đầu 15.2. Chưa có kết quả phỏng vấn, duyệt nội dung pilot, export hay benchmark.
+Dành cho Kim và agent phát triển. 54 đầu việc theo [roadmap](../ROADMAP.md). Mã việc dùng để theo dõi tiến độ, tách riêng mã lesson. Đã xong 00, 01, 10, 13, 14 (chỉ cho phát triển và thử nội bộ). Task 11 sẵn sàng. Task 15 đang thực hiện. Đã hoàn thành kiểm kê 15.1 và baseline nội bộ 15.2A. Chưa có kết quả phỏng vấn, duyệt nội dung pilot hay benchmark.
 
 ## Cách bắt đầu trong buổi đầu tiên
 
@@ -113,7 +113,7 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 15 · Full-Body 3D Technical Feasibility
 
 - [ ] Dev · Cần 14.
-- **Trạng thái.** Đã hoàn thành 15.1. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng bảy nhóm, phiên bản nguồn và SHA-256 trước/sau. Chưa bắt đầu 15.2, chưa có GLB hay benchmark.
+- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng bảy nhóm và kết quả baseline GLB nội bộ cho bề mặt và bộ xương. Chưa bắt đầu 15.2B, 15.2C hay 15.3. Chưa đo benchmark.
 - **Phạm vi.** Thử nội bộ toàn thân đa lớp trước 1G, giữ nguyên Blender gốc. Năm vùng chi dưới thuộc giả thuyết nội dung ở nhánh học viên. Năm bước dưới đây thuộc cùng Task 15.
 
 | Bước | Thực hiện và bằng chứng cần lưu |

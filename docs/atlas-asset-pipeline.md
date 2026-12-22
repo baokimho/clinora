@@ -1,6 +1,6 @@
 # Atlas asset pipeline
 
-Task 15 uses Z-Anatomy 1.0 for isolated full-body feasibility. The [inspection](atlas-inspection.md) supplies the source inventory. The workflow below is planned for 15.2. Asset packaging, renderer, production storage, and database schema remain open.
+Task 15 uses Z-Anatomy 1.0 for isolated full-body feasibility. The [inspection](atlas-inspection.md) supplies the source inventory. Task 15.2A produced private uncompressed GLB baselines for body surface and skeletal system. The [tool README](../tools/atlas/README.md) gives the reproduction procedure. Asset packaging, renderer, production storage, and database schema remain open.
 
 ## Repository and local paths
 

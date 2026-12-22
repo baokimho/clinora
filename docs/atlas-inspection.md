@@ -1,6 +1,6 @@
 # Z-Anatomy 1.0 full-body inspection
 
-**Evidence recorded 21 December 2026.** Task 15.1 is complete. Task 15 remains in progress and 15.2 has not started. This summary uses `Clinora_Inspection15.md` and `Clinora_FullBody15.json` from the owner-supplied `Clinora_Atlas_15_1.zip`. The archive includes `Clinora_Inspect15.py` as provenance. The documentation review read the archive and checked the local original’s digest without running the script or Blender.
+**Task 15.1 evidence recorded 21 December 2026.** This summary uses `Clinora_Inspection15.md` and `Clinora_FullBody15.json` from the owner-supplied `Clinora_Atlas_15_1.zip`. The archive includes `Clinora_Inspect15.py` as provenance. The original documentation review read the archive and checked the local original’s digest without running the script or Blender. Task 15 remains in progress.
 
 ## Source and coverage
 
@@ -35,3 +35,9 @@ Base counts are per object placement using original meshes, with no expansion of
 | The file contains 32 materials, 29 used in the candidate layers. Two image datablocks are viewer outputs, with no referenced external image textures found by the inspection. | Check GLB colours, transparency, and node conversion. Decide whether texture optimization is relevant after export. |
 
 The supplied evidence contains no exported GLB, reimport alignment result, anatomical completeness review, or browser measurements. Use the [asset pipeline](atlas-asset-pipeline.md) for planned alignment and selection checks and the [benchmark protocol](atlas-performance.md) for later browser measurements.
+
+## Task 15.2A follow-up
+
+The live collection inventories matched the Task 15.1 mesh object, unique mesh, and base triangle counts for both target layers. The surface export contains all 252 mesh objects. `Skin-eraser` and `Thyroid cartilage` were evaluation-only dependencies. Toggling each active `Skin-eraser` Boolean yielded identical evaluated vertex sequences and triangle counts at the source pose. The skeletal export contains 436 objects. The source and evaluated mesh for `Articular capsule of glenohumeral joint.r.001` both had zero faces.
+
+The skeletal baseline has 1,888,680 placed triangles, 17,686 more than the previously visible 1,870,994. The baseline evaluates render-enabled modifiers at authored viewport subdivision levels, including the previously viewport-disabled subdivision on `Hip bone.r`. Its copied teeth retain their saved source world placements. Task 15.2A checks topology and placement across export and reimport. Public rights, anatomical completeness, and visual parity with original Blender shaders remain unverified.
