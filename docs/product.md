@@ -6,6 +6,12 @@ Start with international nursing students in Finland at A2–B1 preparing for cl
 
 Practical nurses, physiotherapists, international doctors, and other healthcare professionals are potential future audiences. Swedish, German, and Norwegian are candidates for language expansion. The [content model](content-model.md) supports future languages, professions, and proficiency levels. The five lower-limb targets are a proposed learning experiment contingent on interviews. Full-body technical feasibility proceeds independently.
 
+## Learning contexts
+
+Use 3D to teach shape and spatial relationships. The Full Body 3D candidate starts with Muscular System and Skeletal System together. It excludes Body Surface. Review presentation and device performance before setting a production default. Teach external body regions through illustrated [Body Parts cards](vocabulary.md#planned-body-parts-topic).
+
+Keep [Reproductive Anatomy](anatomy-atlas.md#reproductive-anatomy) as a deliberate learning destination inside Atlas. Core Atlas learning uses reviewed material without paid AI APIs. Desktop-first web, responsive tablet and mobile support, low operating costs, and preservation of beta data remain product requirements.
+
 ## Planned scope
 
 | Sequence | Capability | Learner outcome |

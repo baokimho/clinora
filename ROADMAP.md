@@ -2,7 +2,7 @@
 
 The implemented everyday Finnish beta remains supported. The Full-Body Interactive 3D Anatomy Atlas is Clinora’s highest development priority and core product foundation. The planned platform is desktop-first web with responsive tablet and mobile support. Native Android and iOS development is deferred.
 
-1. Full-body interactive 3D Anatomy Atlas.
+1. Full-body interactive 3D Anatomy Atlas. Evaluate muscles and skeleton together for entry. See the [product scope](docs/product.md#learning-contexts) for 2D Body Parts vocabulary and the separate Reproductive Anatomy destination inside Atlas.
 2. Anatomical structure selection and exploration.
 3. Medical Finnish vocabulary and terminology.
 4. Pronunciation audio and contextual examples.

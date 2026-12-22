@@ -1,6 +1,6 @@
 # Atlas asset pipeline
 
-Task 15 uses Z-Anatomy 1.0 for isolated full-body feasibility. The [inspection](atlas-inspection.md) supplies the source inventory. Tasks 15.2A–15.2C produced private uncompressed GLB baselines for all seven candidate layers. The [tool README](../tools/atlas/README.md) gives the reproduction procedure. Asset packaging, renderer, production storage, and database schema remain open.
+Task 15 uses Z-Anatomy 1.0 for isolated full-body feasibility. The [inspection](atlas-inspection.md) supplies the source inventory. Tasks 15.2A–15.2C produced seven private uncompressed GLB baselines. The [tool README](../tools/atlas/README.md) gives the reproduction procedure. Production packaging, renderer, storage, and database schema remain open.
 
 ## Repository and local paths
 
@@ -24,7 +24,7 @@ Use a single full-body coordinate frame. The inspected model is metric with unit
 
 ## Layer delivery and revisions
 
-Support [on-demand loading](../ARCHITECTURE.md#approved-atlas-loading-and-resource-lifecycle) with independently addressable assets and explicit shared dependencies. Default entry resolves the full-body Body Surface and only its required dependencies. Layer activation can reuse compatible shared assets across requests. Preserve the common coordinate transform and alignment for independently loaded layers and for future regional subdivisions.
+Support [on-demand loading](../ARCHITECTURE.md#approved-atlas-loading-and-resource-lifecycle) with independent assets and explicit shared dependencies. The Full Body candidate uses the inspected muscular and skeletal revisions. Keep historical Body Surface out of entry, activation and fallback. Review package membership and mappings before enabling assets. Dedicated reproductive geometry belongs in an intentionally opened Atlas destination outside the default payload. Preserve shared coordinates and reuse geometry and identities where verified scope permits.
 
 One layer can reference several assets, and an asset can serve several layers. The seven GLBs are experimental baselines. Packaging remains open. Resolve the relevant asset revisions and matching selection mappings together so cached data and late responses cannot introduce incompatible bindings. Changing the package layout, region grouping, or geometry revision preserves stable learning IDs.
 
@@ -34,13 +34,13 @@ Curve-derived nodes retain their source object and curve datablock references. A
 
 ## Export and reimport checks
 
-1. Start with body surface and the skeletal system at full-body extent. Preserve a baseline before optimizing. Record geometry and file sizes by export, and retain the settings needed to reproduce it.
+1. Preserve a baseline before optimizing. Task 15.2A started with historical Body Surface and Skeletal System. Record geometry, size and settings needed to reproduce each export.
 2. Inspect each candidate layer and its dependencies before including it. Check modifier outputs, evaluated curves, materials, visibility, shared mesh data, mirrored transforms, missing faces and external references. Review component provenance as each layer expands coverage beyond the initial lower-limb rights review.
 3. Reimport each export and overlay layers. Compare bounding boxes and left/right landmarks at the head, hands, and feet in common world coordinates. Check alignment, anatomy boundaries, laterality, winding, normals, material appearance, and independent selection. A box match alone leaves alignment unverified.
 4. Extend in turn to muscular system, muscular insertions, cardiovascular system, nervous system, and visceral systems. Record omissions and unresolved dependencies. Test each candidate both alone and in overlapping layers. Enumerate missing, duplicate and ambiguous mapping targets. Geometry inventory and alignment checks leave anatomical completeness subject to review.
 5. Compare changed exports against the baseline with the same checks and the [benchmark protocol](atlas-performance.md). Keep revisions and mappings paired so a failed optimization can be discarded.
 
-Rendering happens on the learner’s device. Store model binaries outside PostgreSQL. PostgreSQL can hold application metadata, mappings, vocabulary, and learning data when needed. Future delivery may use object storage and a CDN. Cloudflare R2 is one option. GLB packaging and Three.js or React Three Fiber selection depend on feasibility results.
+Rendering happens on the learner’s device. Store binaries outside PostgreSQL, which can hold metadata, mappings and learning data. Object storage and CDN choices remain open.
 
 ## License and release boundary
 

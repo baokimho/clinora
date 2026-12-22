@@ -113,16 +113,21 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 15 · Full-Body 3D Technical Feasibility
 
 - [ ] Dev · Cần 14.
-- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A–15.2C. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng và baseline GLB nội bộ cho cả bảy lớp. Chưa bắt đầu 15.3. Chưa đo benchmark.
+- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A–15.2C. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng và bảy baseline GLB nội bộ. Task 15 đang thực hiện. Cấu hình ứng viên cho 15.3A là hệ cơ và hệ xương. Chưa đo benchmark trên thiết bị.
 - **Phạm vi.** Thử nội bộ toàn thân đa lớp trước 1G, giữ nguyên Blender gốc. Năm vùng chi dưới thuộc giả thuyết nội dung ở nhánh học viên. Năm bước dưới đây thuộc cùng Task 15.
 
 | Bước | Thực hiện và bằng chứng cần lưu |
 |---|---|
 | 15.1 · Full Model Inspection | Đọc bằng Blender Python và tắt tự chạy mã nhúng. Kiểm kê scene, cây collection, object, mesh, đỉnh, polygon, tam giác, vật liệu, texture, modifier, mesh dùng chung, transform phản chiếu, scale âm, curve, phụ thuộc ngoài và quan hệ lớp. Ghi giới hạn số liệu đã đánh giá, rủi ro export, phiên bản và SHA-256 nguồn trước/sau. |
 | 15.2 · Full-body Asset Processing | Thử pipeline GLB toàn thân với Body Surface và bộ xương trước. Chuẩn bị tài sản tải độc lập, phụ thuộc chia sẻ và ánh xạ đúng revision. So kết quả nhập lại về hệ tọa độ, tỷ lệ, mốc, ranh giới và khả năng chọn độc lập. Kiểm tra từng lớp trước khi mở rộng. Lưu baseline hình học và kích thước trước tối ưu. Theo [quy trình tài sản](atlas-asset-pipeline.md). |
-| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript và Vite riêng. Đánh giá tương thích Three.js và React Three Fiber. Vào với Body Surface toàn thân, tải lớp khác theo yêu cầu và thử hiển thị đồng thời. Kiểm tra căn chỉnh, xoay, zoom, pan, hai kiểu reset, chọn và highlight bằng chuột hoặc cảm ứng, chọn xuyên lớp tham chiếu, lỗi tải và bật/tắt nhanh. Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. |
+| 15.3 · Isolated 3D Web Prototype | Dùng React, TypeScript, Vite, Three.js và React Three Fiber trong prototype riêng. Giữ ngoài shell chính, xác thực, DB, hệ bài học và AI. Xem bốn bước nội bộ bên dưới. |
 | 15.4 · Performance Instrumentation | Đo riêng lượt vào ban đầu, tải thêm và bật lại lớp theo [giao thức đo](atlas-performance.md). Ghi kích thước tệp, byte thực truyền, cache, mốc render và chọn, thời gian decode và chuẩn bị GPU nếu đo được, FPS, frame time, tam giác, draw calls, độ trễ chọn, bộ nhớ và giải phóng tài nguyên. Ghi phương pháp và giới hạn đo. |
-| 15.5 · Benchmark and Evaluation | Thử tải lạnh và ấm với Body Surface, tải thêm và bật lại lớp, chọn qua lớp trong suốt, nhiều lớp, tất cả lớp khả dụng, zoom gần, bật/tắt nhanh, lỗi/thử lại, thoát khi đang tải và năm vòng đóng/mở. Đo MSI GF63 Thin 11UC, điện thoại phổ biến và điện thoại yếu hơn. Giữ ít nhất ba lượt mỗi cấu hình trên từng máy. So trước/sau tối ưu khi có. |
+| 15.5 · Benchmark and Evaluation | Đo tải lạnh và ấm với cơ riêng, xương riêng, cơ cùng xương và cấu trúc hỗ trợ có lý do. Thử thêm lớp đủ điều kiện, opacity, chọn xuyên, zoom gần, bật/tắt, lỗi/thử lại và năm vòng đóng/mở. Đo MSI GF63 Thin 11UC, tablet, điện thoại phổ biến và điện thoại yếu hơn. Giữ ít nhất ba lượt mỗi cấu hình trên từng máy. |
+
+- **15.3A · Viewer foundation and musculoskeletal default preview.** Kiểm tra GLB, xem cơ và xương toàn thân ở 100%, điều khiển camera và từng lớp, bố cục thích ứng, tải/lỗi/thử lại và thu hồi tài nguyên.
+- **15.3B · Extended layer loading, visibility and lifecycle.** Mở rộng tải theo yêu cầu cho các hệ đủ điều kiện, hiển thị đồng thời, xử lý kết quả đến muộn và tài nguyên dùng chung.
+- **15.3C · Selection, highlighting and picking.** Chọn xuyên các hệ, highlight theo placement, đối chiếu mapping, panel ngữ cảnh và thao tác chuột, chạm, bàn phím.
+- **15.3D · Integration and feasibility verification.** Kiểm tra căn chỉnh, bật/tắt nhanh, hai kiểu reset, responsive, khả năng tiếp cận, phục hồi lỗi và vòng đời tài nguyên trước bước đo.
 
 - **Nghiệm thu.** Có báo cáo theo từng máy và tổ hợp lớp, ngưỡng ghi trước, log từng lượt và N/A có lý do. Đề xuất lớp đủ điều kiện, cần giảm tải hoặc cần 2D. Dùng [giao thức đo](atlas-performance.md). Bằng chứng kỹ thuật không thay thế khảo sát nhu cầu, kết quả học hoặc đánh giá thương mại.
 
@@ -177,14 +182,14 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 22 · Render một cảnh
 
 - [ ] Dev · Cần 21.
-- **Thực hiện.** Dùng kết quả tương thích ở 15 để chọn renderer với Vite hiện có. Vào mặc định với Body Surface toàn thân ở 100%. Nạp lớp được duyệt khác theo yêu cầu. Cung cấp trạng thái tải, lỗi, thử lại và đường chuyển 2D.
-- **Nghiệm thu.** Chỉ tải Body Surface và phụ thuộc cần thiết khi vào mặc định. Tương tác được khi các lớp khác chưa tải. Các lớp được bật khớp hệ tọa độ trên desktop và điện thoại thật. Tải hỏng, thiết bị thiếu WebGL hoặc mất context có lối ra.
+- **Thực hiện.** Sau 1G, chọn renderer và cấu hình mặc định dựa trên Task 15. Ứng viên là hệ cơ và hệ xương ở 100%. Nạp lớp được duyệt khác theo yêu cầu. Cung cấp trạng thái tải, lỗi, thử lại và đường chuyển 2D.
+- **Nghiệm thu.** Chỉ tải cấu hình mặc định được duyệt và phụ thuộc cần thiết. Body Surface và hình học sinh sản chuyên biệt nằm ngoài luồng Full Body mặc định. Các lớp khớp hệ tọa độ trên desktop, tablet và điện thoại thật. Tải hỏng, thiết bị thiếu WebGL hoặc mất context có lối ra.
 
 #### 23 · Điều khiển và chọn vùng
 
 - [ ] Dev · Cần 22.
 - **Thực hiện.** Thêm xoay, zoom, pan, reset camera, phân biệt kéo và chạm, chọn lại và bỏ chọn. Chỉ bật lớp đã có dữ liệu duyệt. Tránh bắt chọn lớp bị ẩn.
-- **Nghiệm thu.** Chọn chính xác từng đích học, kể cả xuyên lớp tham chiếu và khi cô lập. Có cách chọn bề mặt rõ ràng. Chạm sát biên, kéo rồi thả, đổi lớp và resize không chọn nhầm hoặc giữ vùng vô hiệu. Reset camera giữ thiết lập lớp và lựa chọn. Reset viewer khôi phục lớp mặc định.
+- **Nghiệm thu.** Chọn chính xác từng đích học khi chọn xuyên qua lớp đủ điều kiện hoặc khi cô lập. Chạm sát biên, kéo rồi thả, đổi lớp và resize không chọn nhầm hoặc giữ vùng vô hiệu. Reset camera giữ thiết lập lớp và lựa chọn. Reset viewer khôi phục lớp mặc định.
 
 #### 24 · Đồng bộ ba đường truy cập
 

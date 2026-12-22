@@ -19,13 +19,13 @@ Expose each destination when its workflow ships. The current beta keeps Conversa
 
 ## Planned Atlas workspace
 
-Keep navigation in the left sidebar, a large interactive 3D workspace in the centre, and anatomy details and vocabulary in a contextual panel. Provide anatomical search with camera focus, layer visibility and opacity controls, and camera controls for rotation, zoom, pan, and reset. Support mouse, keyboard, and touch. Use visible focus and written selection feedback.
+Use an adaptive desktop-first layout with a collapsible left layer panel and a large interactive 3D workspace. Open a right context panel when a workflow has anatomy details or vocabulary to show. Offer a focus view that gives the viewport the panel space. Provide anatomical search with camera focus, layer visibility and opacity controls, and camera controls for rotation, zoom, pan, and reset. Support mouse, keyboard, and touch. Use visible focus and written selection feedback.
 
-On tablet, make side panels collapsible. On phones, prioritise the viewer and place details and layer controls in accessible bottom sheets or collapsible panels. Keep camera reset, selection, and the 2D or semantic-list alternative reachable. Restore focus to the invoking control when a panel closes. See the [Atlas specification](docs/anatomy-atlas.md) for planned capabilities.
+On tablet, make side panels collapsible. On phones, prioritise the viewer, use a collapsible layer panel, and show future selection details in an accessible context sheet. Keep camera reset, selection, and the 2D or semantic-list alternative reachable. Restore focus to the invoking control when a panel closes. See the [Atlas specification](docs/anatomy-atlas.md) for planned capabilities.
 
-Open the default Atlas with full-body Body Surface visible at 100% opacity. Once an internal layer has loaded and is visible, the surface may fade into an orientation reference. Try approximately 10–20% opacity in visual testing before choosing a value. Keep manual opacity and hide or restore controls available and give those choices precedence. Let an isolation action hide the surface when appropriate. Restore the appropriate previous surface state when all internal layers are off.
+Test muscles and skeleton together at 100% each, with muscles as the main visual layer. Further eligible systems, including optional Muscular Insertions, start disabled with configured opacity at 100%. Full Body excludes Body Surface. Visibility and opacity are manual and independent. Show an empty state and offer restoration when all layers are hidden.
 
-Show loading, failure, and retry by layer while keeping existing controls usable. If the default surface fails, offer retry and the accessible alternative. Provide a keyboard-reachable way to select the reference surface explicitly. Keep **Reset camera** separate from **Reset viewer**. Reset camera changes the viewpoint only. Reset viewer restores the initial layer configuration. See the [interaction rules](docs/anatomy-atlas.md#layer-loading-and-interaction).
+Show loading, failure and retry per layer while keeping successful layers usable. **Reset camera** preserves layer settings. **Reset viewer** restores the entry configuration. Plan keyboard access and accessible alternatives for learning targets. Keep reproductive geometry in a deliberate Atlas subview and illustrated Body Parts in Vocabulary. See the [interaction rules](docs/anatomy-atlas.md#layer-loading-and-interaction).
 
 ## Proposed pain-location exercise
 

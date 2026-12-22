@@ -9,19 +9,35 @@
 - Show simultaneous anatomical layers with per-layer opacity. Search for a structure and focus the camera on it.
 - Support mouse, keyboard, and touch. Offer a semantic structure list and equivalent 2D selection for approved learning targets, including when 3D fails or is unsupported.
 
-Candidate layers are body surface (Regions of human body), skeletal system, muscular system, muscular insertions, cardiovascular system, nervous system, and visceral systems. Each needs direct inspection, geometry verification, and export testing. The inventory establishes collection coverage. Anatomical completeness remains unverified. Task 15 tests a subset of the viewer controls in the [isolated prototype](Clinora_Phases.md#15--full-body-3d-technical-feasibility).
+## Approved scope and system priorities
+
+Full Body 3D excludes Body Surface from downloads, controls, picking, vocabulary mapping, orientation and fallback. Preserve the historical baseline and export evidence. Teach external regions in [Body Parts vocabulary](vocabulary.md#planned-body-parts-topic).
+
+| Priority | Product learning groups |
+| --- | --- |
+| P0 | Muscular, Skeletal and Articular systems, including joints and ligaments |
+| P1 | Nervous, Cardiovascular, Respiratory and Digestive systems |
+| P2 | Urinary, Lymphatic and Endocrine systems, and Sensory Organs |
+
+Muscular Insertions remains optional and has a separate purpose from Articular learning. These groups guide curriculum and can span multiple assets. The seven historical GLBs are technical baselines and may each cover several groups. Verify collection coverage and shared placements before defining packages or user-facing categories. Anatomical completeness remains open.
 
 ## Layer loading and interaction
 
-**Approved behavior for the planned viewer.** Entry loads full-body Body Surface at 100% opacity and becomes interactive without waiting for other layers. Skeletal system, muscular system, muscular insertions, cardiovascular system, nervous system, visceral systems, and future layers load on demand. A request can come from explicit activation, a search result, a learning activity, an explicitly selected preset, or a direct anatomical navigation target. Support multiple visible layers. Keep unrequested layers unloaded, including in the background. A future workflow that explicitly opens isolated internal anatomy may omit the surface download.
+The entry candidate loads Muscular System and Skeletal System at 100% opacity. Muscles provide the main view and bones supply landmarks. Either becomes usable independently. Other eligible layers start disabled at configured opacity of 100% and stay unloaded until requested. Verify the candidate visually and on target devices before setting the production default.
 
-Body Surface provides anatomical orientation. After an internal layer successfully becomes visible, the viewer may fade the surface into a reference layer. Around 10–20% opacity is an experimental starting point for visual testing. Manual opacity and visibility choices take precedence. Users can hide or restore the surface and isolate internal structures without it. When all internal layers are disabled, restore the appropriate previous surface state while preserving any manual override. Full viewer reset restores the default layer configuration. Camera reset preserves visibility, opacity, and selection preferences.
+Load additional assets for explicit activation, search, learning activities, presets or direct navigation. Keep loading and retry status independent. Late results respect the latest visibility. Preserve current camera and manual opacity as layers arrive. Camera reset changes the viewpoint only. Viewer reset restores both entry layers at 100%.
 
-Picking follows active layer and isolation rules. Hidden and fully transparent structures cannot intercept ordinary selection. A faint reference surface must let users pick intended internal targets and have an explicit surface selection path. Configure picking independently of opacity. Keep placements independently selectable when they share meshes or materials. Highlighting one placement must leave the others unchanged. Preserve selection across state changes while valid and clear it safely when invalid. Separate camera drag and rotation from selection. Keep keyboard and semantic-list access available.
+Future picking follows active layers and isolation. Hidden or zero-opacity anatomy cannot intercept ordinary selection. **Explore** considers eligible visible structures, **Focus Layer** restricts candidates to an active system, and **Select Through** reaches deeper structures without a skin dependency. Keep highlights independent even when placements share meshes or materials. Provide written selection feedback and keyboard access.
 
-While another layer loads, keep the current scene usable and show loading or retry in that layer’s controls. A late completion honors the latest request, including a disable. Failed internal layers leave the scene and surface opacity intact. Default-surface failure offers retry and accessible 2D or list fallback. See the [resource lifecycle](../ARCHITECTURE.md#approved-atlas-loading-and-resource-lifecycle) for request, residency, and teardown rules.
+Tasks 15.2A–15.2C verified independent selectable placements in Blender, with technical mappings and unresolved anatomical IDs. Browser picking, anatomy review, extended loading and device performance remain open. See the [inspection record](atlas-inspection.md#task-152c-follow-up).
 
-**Verified to date.** Tasks 15.2A–15.2C confirmed that each GLB node in the seven internal baselines can be selected independently after reimport into Blender. The baseline mapping uses technical source and node references. One curve node can cover multiple authored branches, and the source's peripheral nerve coverage is asymmetric. Authoritative anatomical IDs, semantic selection mapping, and browser picking remain future work. Viewer loading, transparency, and cache behavior await prototype and device validation. See the [inspection record](atlas-inspection.md#task-152c-follow-up).
+## Reproductive Anatomy
+
+Plan a deliberate destination inside Anatomy Atlas alongside Full Body 3D. Keep the existing main sidebar entry. Load dedicated reproductive geometry only after intentional entry to this destination. Scope includes male and female anatomy, external genitalia, internal reproductive organs, medical vocabulary and clinical communication. Evaluate pelvic-focused models and verify source coverage before deciding packaging.
+
+Preserve shared anatomical IDs and spatial relationships with urinary and pelvic structures across learning contexts. Reuse eligible geometry and terms by reference. This destination remains planned.
+
+
 
 ## Planned learning experience
 
