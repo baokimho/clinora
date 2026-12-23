@@ -9,13 +9,13 @@ export const layers = [
     revision: 'aba9fc765b22427aaf07a50535bc957cc05b30cc71beecda3a32b87d697ca3f8' },
   { id: 'digestive-system', label: 'Digestive System', directory: 'derived-visceral', defaultVisible: false,
     revision: 'b75181fda7596e14f017934d7c4f8941b8ee0005e7ba45a49339015f5e725a7b' },
-  { id: 'urinary-system', label: 'Urinary System (partial)', directory: 'derived-visceral', defaultVisible: false,
+  { id: 'urinary-system', label: 'Urinary System', directory: 'derived-visceral', defaultVisible: false,
     revision: '75457c2d5e2215d886f0d081a2918d25a38dc63501b0973059d4a41780d1de38' },
 ] as const
 
 export type LayerId = typeof layers[number]['id']
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error'
-export type LayerState = { visible: boolean; opacity: number; status: LoadState; attempt: number }
+export type LayerState = { visible: boolean; opacity: number; lastOpacity: number; status: LoadState; attempt: number }
 export type LayerStates = Record<LayerId, LayerState>
 
 export const assetUrl = (id: LayerId) => `/atlas-assets/${id}.glb`
@@ -28,7 +28,7 @@ export const sharedPlacements = [
 
 export function initialLayers(): LayerStates {
   return Object.fromEntries(layers.map(({ id, defaultVisible }) => [
-    id, { visible: defaultVisible, opacity: 100, status: defaultVisible ? 'loading' : 'idle', attempt: 0 },
+    id, { visible: defaultVisible, opacity: 100, lastOpacity: 100, status: defaultVisible ? 'loading' : 'idle', attempt: 0 },
   ])) as LayerStates
 }
 

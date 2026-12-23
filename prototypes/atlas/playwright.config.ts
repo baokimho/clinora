@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
-export const evidence = fileURLToPath(new URL('../../Clinora-Assets/working/atlas-15-3b-visceral/', import.meta.url))
+export const evidence = fileURLToPath(new URL('../../Clinora-Assets/working/atlas-15-3b-ux/', import.meta.url))
 export const url = 'http://127.0.0.1:4183'
 
 export default defineConfig({
@@ -11,6 +11,7 @@ export default defineConfig({
   timeout: 120_000,
   use: {
     baseURL: url,
+    reducedMotion: 'reduce',
     channel: process.env.ATLAS_TEST_CHANNEL || 'chrome',
     launchOptions: {
       args: [

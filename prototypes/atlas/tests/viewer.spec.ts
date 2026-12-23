@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { evidence, url } from '../playwright.config'
 
 const muscle = '/atlas-assets/muscular-system.glb'
@@ -11,7 +12,13 @@ const urinary = '/atlas-assets/urinary-system.glb'
 const allowedAssets = [muscle, skeleton]
 const canvas = (page: Page) => page.locator('canvas')
 const status = (page: Page) => page.locator('.stage-top').getByRole('status')
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const layerSwitch = (page: Page, name: string) => page.getByRole('switch', { name, exact: true })
+const layerNames = ['Muscular System', 'Skeletal System', 'Muscular Insertions', 'Respiratory System', 'Digestive System', 'Urinary System']
+const button = (page: Page, name: string) => {
+  const layer = name.replace(/^(Show|Hide) /, '')
+  return layer !== name && layerNames.includes(layer) ? layerSwitch(page, layer) : page.getByRole('button', { name, exact: true })
+}
+const sheet = (page: Page) => page.getByRole('button', { name: /^Layers/ })
 const state = async (page: Page, key: 'camera' | 'target') =>
   (await canvas(page).getAttribute('data-' + key))!.split(',').map(Number)
 const distance = async (page: Page) => {
@@ -147,10 +154,11 @@ test('desktop render, request isolation and controls', async ({ page, request })
   expect(await state(page, 'camera')).toEqual(beforeCollapse)
   await shot(page, 'desktop-panel-collapsed')
   await button(page, 'Show panel').click()
-  await button(page, 'Focus view').click()
+  await button(page, 'Clean view').click()
   await expect(page.getByRole('complementary')).toBeHidden()
+  await shot(page, 'clean-view')
   await page.keyboard.press('Escape')
-  await expect(button(page, 'Focus view')).toBeFocused()
+  await expect(button(page, 'Clean view')).toBeFocused()
   await expect(page.getByRole('complementary')).toBeVisible()
   expect(assetRequests.sort()).toEqual([...allowedAssets].sort())
   expect(unexpected).toEqual([])
@@ -205,7 +213,7 @@ test('musculoskeletal configurations and detailed evidence', async ({ page }) =>
   }
 })
 
-for (const [width, height] of [[1920, 1080], [1536, 864], [1040, 850], [768, 1024], [390, 844], [360, 800]]) {
+for (const [width, height] of [[1920, 1080], [1536, 864], [1040, 850], [1024, 768], [768, 1024], [430, 932], [390, 844], [360, 800]]) {
   test(`responsive ${width}×${height}`, async ({ browser }) => {
     const touch = width < 800
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
@@ -218,12 +226,12 @@ for (const [width, height] of [[1920, 1080], [1536, 864], [1040, 850], [768, 102
       await expect(button(page, 'Reset camera')).toBeInViewport()
       await shot(page, `viewport-${width}x${height}`)
       if (touch) {
-        await button(page, 'Show panel').tap()
+        await sheet(page).tap()
         await expect(page.getByRole('slider', { name: 'Muscular System opacity' })).toBeInViewport()
         if (width === 390) await shot(page, 'mobile-layers')
-        await slider(page, 'Respiratory System').scrollIntoViewIfNeeded()
-        await expect(slider(page, 'Respiratory System')).toBeInViewport()
-        await button(page, 'Hide panel').tap()
+        await layerSwitch(page, 'Urinary System').scrollIntoViewIfNeeded()
+        await expect(layerSwitch(page, 'Urinary System')).toBeInViewport()
+        await sheet(page).tap()
       }
       if (width === 390) {
         const initial = await state(page, 'camera')
@@ -384,8 +392,9 @@ test('extended layers render on demand and preserve the workspace', async ({ pag
   await page.goto('/')
   await ready(page)
   expect(requests).toEqual(defaults)
-  await expect(page.getByText('Not loaded', { exact: true })).toHaveCount(4)
-  await slider(page, 'Respiratory System').fill('80')
+  await expect(page.getByRole('slider')).toHaveCount(2)
+  for (const layer of layerNames.slice(2)) await expect(layerSwitch(page, layer)).not.toBeChecked()
+  await expect(slider(page, 'Respiratory System')).toHaveCount(0)
   expect(requests).toEqual(defaults)
   await button(page, 'Reset viewer').click()
   expect(requests).toEqual(defaults)
@@ -430,7 +439,7 @@ test('extended layers render on demand and preserve the workspace', async ({ pag
   await button(page, 'Hide Respiratory System').click()
   await painted(page)
   expect((await canvas(page).screenshot()).equals(zero)).toBe(true)
-  await slider(page, 'Respiratory System').fill('100')
+  await expect(slider(page, 'Respiratory System')).toHaveCount(0)
   await painted(page)
   expect((await canvas(page).screenshot()).equals(zero)).toBe(true)
   await button(page, 'Show Respiratory System').click()
@@ -453,7 +462,9 @@ test('extended layers render on demand and preserve the workspace', async ({ pag
   await shot(page, 'extended-chest-closeup')
   await button(page, 'Reset viewer').click()
   await ready(page)
-  await expect(page.getByText('Loaded · Hidden', { exact: true })).toHaveCount(2)
+  for (const layer of ['Muscular Insertions', 'Respiratory System']) await expect(layerSwitch(page, layer)).not.toBeChecked()
+  await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772')
+  await expect(canvas(page)).toHaveAttribute('data-muscular-insertions-triangles', '623592')
   expect(requests).toEqual({ ...defaults, [respiratory]: 1, [insertions]: 1 })
   console.log('Atlas GLB requests:', requests)
 })
@@ -482,7 +493,7 @@ test('extended layers share in-flight activation and retry only the failed layer
     await expect(page.getByText('Loading Respiratory System')).toBeVisible()
     release()
     await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772', { timeout: 60_000 })
-    await expect(page.getByText('Loaded · Hidden', { exact: true })).toHaveCount(1)
+    await expect(layerSwitch(page, 'Respiratory System')).not.toBeChecked()
     await expect(status(page)).toHaveText('3 layers visible')
     expect(await state(page, 'camera')).toEqual(camera)
     expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1, [respiratory]: 1, [insertions]: 2 })
@@ -500,17 +511,17 @@ test('derived organ layers load independently and align in the same scene', asyn
   const organs = [
     { label: 'Respiratory System', id: 'respiratory-system', asset: respiratory, triangles: '100772' },
     { label: 'Digestive System', id: 'digestive-system', asset: digestive, triangles: '606558' },
-    { label: 'Urinary System (partial)', id: 'urinary-system', asset: urinary, triangles: '9504' },
+    { label: 'Urinary System', id: 'urinary-system', asset: urinary, triangles: '9504' },
   ]
   const capture = async (name: string) => { await painted(page); return shot(page, name) }
   await page.goto('/')
   await ready(page)
   await capture('visceral-default-front')
   expect(requests).toEqual(seen)
-  await button(page, `Hide ${muscleLabel}`).click()
-  await button(page, `Hide ${skeletonLabel}`).click()
   await slider(page, muscleLabel).fill('15')
   await slider(page, skeletonLabel).fill('30')
+  await button(page, `Hide ${muscleLabel}`).click()
+  await button(page, `Hide ${skeletonLabel}`).click()
   const frame = await state(page, 'camera')
   for (const organ of organs) {
     await button(page, `Show ${organ.label}`).click()
@@ -567,8 +578,11 @@ test('derived organ layers load independently and align in the same scene', asyn
   await button(page, 'Reset viewer').click()
   await ready(page)
   for (const { label } of organs) {
-    await expect(button(page, `Show ${label}`)).toHaveAttribute('aria-pressed', 'false')
+    await expect(layerSwitch(page, label)).not.toBeChecked()
+    await expect(slider(page, label)).toHaveCount(0)
+    await layerSwitch(page, label).click()
     await expect(slider(page, label)).toHaveValue('100')
+    await layerSwitch(page, label).click()
   }
   expect(requests).toEqual(seen)
 })
@@ -603,7 +617,8 @@ test('extended reset aborts pending work and ignores a stale failure', async ({ 
     await button(page, 'Reset viewer').click()
     await expect(page.locator('body')).toHaveAttribute('data-optional-aborted', 'true')
     await expect(status(page)).toHaveText('2 layers visible')
-    await expect(page.getByText('Not loaded', { exact: true })).toHaveCount(4)
+    await expect(page.getByRole('slider')).toHaveCount(2)
+    for (const layer of layerNames.slice(2)) await expect(layerSwitch(page, layer)).not.toBeChecked()
     await button(page, 'Show Respiratory System').click()
     await expect(status(page)).toHaveText('3 layers visible', { timeout: 60_000 })
     const oldFailure = page.waitForResponse(response => response.url().endsWith(respiratory) && response.status() === 503)
@@ -656,7 +671,264 @@ test('extended context teardown disposes a late decoded model and recovers reque
   await ready(page)
   await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772', { timeout: 60_000 })
   await expect(status(page)).toHaveText('2 layers visible')
+  await expect(layerSwitch(page, 'Respiratory System')).not.toBeChecked()
+  await layerSwitch(page, 'Respiratory System').click()
   await expect(slider(page, 'Respiratory System')).toHaveValue('35')
-  await expect(button(page, 'Show Respiratory System')).toBeVisible()
   expect(requests).toEqual({ [muscle]: 2, [skeleton]: 2, [respiratory]: 2 })
+})
+
+async function expectFramed(page: Page) {
+  const bounds = (await canvas(page).getAttribute('data-frame-bounds'))!.split(',').map(Number)
+  const box = (await canvas(page).boundingBox())!
+  const eye = await state(page, 'camera')
+  const target = await state(page, 'target')
+  const camera = new PerspectiveCamera(33, box.width / box.height, .008, 30)
+  camera.position.fromArray(eye)
+  camera.lookAt(new Vector3().fromArray(target))
+  camera.updateMatrixWorld()
+  for (const [axis, middle] of target.entries()) expect(middle).toBeCloseTo((bounds[axis] + bounds[axis + 3]) / 2, 6)
+  for (const x of [bounds[0], bounds[3]]) {
+    for (const y of [bounds[1], bounds[4]]) {
+      for (const z of [bounds[2], bounds[5]]) {
+        const point = new Vector3(x, y, z).project(camera)
+        expect(Math.max(Math.abs(point.x), Math.abs(point.y))).toBeLessThan(.93)
+        expect(point.z).toBeGreaterThan(-1)
+        expect(point.z).toBeLessThan(1)
+      }
+    }
+  }
+}
+
+test('compact switches preserve opacity, keyboard and coverage behavior', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await expect(page.getByRole('switch')).toHaveCount(6)
+  await expect(page.getByRole('slider')).toHaveCount(2)
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+  const muscles = layerSwitch(page, 'Muscular System')
+  const opacity = slider(page, 'Muscular System')
+  await opacity.fill('28')
+  await opacity.press('ArrowRight')
+  await expect(opacity).toHaveValue('29')
+  await opacity.fill('0')
+  await expect(muscles).toBeChecked()
+  await expect(page.getByText('Transparent', { exact: true })).toBeVisible()
+  await expect(opacity).toBeVisible()
+  await muscles.press('Space')
+  await expect(muscles).not.toBeChecked()
+  await expect(opacity).toHaveCount(0)
+  await page.getByText('Muscular System', { exact: true }).click()
+  await expect(muscles).toBeChecked()
+  await expect(opacity).toHaveValue('29')
+  const coverage = button(page, 'Coverage for Urinary System')
+  await coverage.press('Enter')
+  await expect(page.getByText('Urethra.', { exact: false })).toBeVisible()
+  await expect(layerSwitch(page, 'Urinary System')).not.toBeChecked()
+  await shot(page, 'urinary-coverage')
+  await page.keyboard.press('Escape')
+  await expect(coverage).toBeFocused()
+  await expect(coverage).toHaveAttribute('aria-expanded', 'false')
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+})
+
+test('Focus, Isolate and Restore share one exploration snapshot', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await expectFramed(page)
+  await slider(page, 'Muscular System').fill('20')
+  await slider(page, 'Skeletal System').fill('40')
+  await layerSwitch(page, 'Respiratory System').click()
+  await expect(status(page)).toHaveText('3 layers visible')
+  await shot(page, 'multiple-enabled')
+  const unfocused = await state(page, 'target')
+  await button(page, 'Focus Respiratory System').click()
+  expect(await state(page, 'target')).not.toEqual(unfocused)
+  await expectFramed(page)
+  await expect(slider(page, 'Muscular System')).toHaveValue('20')
+  await expect(slider(page, 'Skeletal System')).toHaveValue('40')
+  await expect(layerSwitch(page, 'Respiratory System')).toBeChecked()
+  await painted(page)
+  await shot(page, 'respiratory-focus')
+  await button(page, 'Left view').click()
+  await button(page, 'Zoom in').click()
+  const viewport = page.getByRole('region', { name: 'Interactive anatomy viewport' })
+  await viewport.press('ArrowUp')
+  const savedEye = await state(page, 'camera')
+  const savedTarget = await state(page, 'target')
+  await button(page, 'Isolate Digestive System').click()
+  await expect(page.getByText('Viewing Digestive System', { exact: true })).toBeVisible()
+  await expect(page.getByRole('switch', { checked: true })).toHaveCount(1)
+  await expect(slider(page, 'Digestive System')).toHaveValue('100')
+  await expectFramed(page)
+  const isolatedTarget = await state(page, 'target')
+  await viewport.press('ArrowUp')
+  expect(await state(page, 'target')).not.toEqual(isolatedTarget)
+  await button(page, 'Reset camera').click()
+  ;(await state(page, 'target')).forEach((value, index) => expect(value).toBeCloseTo(isolatedTarget[index], 8))
+  await expectFramed(page)
+  await painted(page)
+  await shot(page, 'digestive-isolate')
+  await button(page, 'Isolate Respiratory System').click()
+  await expect(page.getByText('Viewing Respiratory System', { exact: true })).toBeVisible()
+  await expectFramed(page)
+  await painted(page)
+  await shot(page, 'respiratory-isolate')
+  await button(page, 'Restore view').click()
+  await expect(status(page)).toHaveText('3 layers visible')
+  ;(await state(page, 'camera')).forEach((value, index) => expect(value).toBeCloseTo(savedEye[index], 8))
+  ;(await state(page, 'target')).forEach((value, index) => expect(value).toBeCloseTo(savedTarget[index], 8))
+  await expect(button(page, 'Isolate Digestive System')).toBeFocused()
+  await expect(slider(page, 'Muscular System')).toHaveValue('20')
+  await expect(slider(page, 'Skeletal System')).toHaveValue('40')
+  await expect(layerSwitch(page, 'Digestive System')).not.toBeChecked()
+  await painted(page)
+  await shot(page, 'restored-exploration')
+  await layerSwitch(page, 'Digestive System').click()
+  await button(page, 'Focus Digestive System').click()
+  await expectFramed(page)
+  await painted(page)
+  await shot(page, 'digestive-focus')
+
+  await button(page, 'Isolate Urinary System').click()
+  await expect(page.getByText('Viewing Urinary System', { exact: true })).toBeVisible()
+  await expectFramed(page)
+  await painted(page)
+  await shot(page, 'urinary-isolate')
+  await layerSwitch(page, 'Skeletal System').click()
+  await expect(button(page, 'Restore view')).toHaveCount(0)
+  await expect(layerSwitch(page, 'Skeletal System')).toBeChecked()
+  await button(page, 'Isolate Urinary System').click()
+  await button(page, 'Reset viewer').click()
+  await ready(page)
+  await expectFramed(page)
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1, [respiratory]: 1, [digestive]: 1, [urinary]: 1 })
+  console.log('Focus and isolation GLB GET counts:', requests)
+})
+
+test('isolation failure, cancellation and late completion preserve current intent', async ({ page }) => {
+  const requests = assetCounts(page)
+  let done!: () => void
+  const gate = new Promise<void>(resolve => { done = resolve })
+  await page.route('**' + digestive, async route => { await gate; await route.continue() })
+  await page.route('**' + urinary, route => requests[urinary] === 1 ? route.fulfill({ status: 503 }) : route.continue())
+  try {
+    await page.goto('/')
+    await ready(page)
+    const initial = await state(page, 'camera')
+    await button(page, 'Isolate Digestive System').click()
+    await expect(page.getByText('Loading Digestive System to isolate')).toBeVisible()
+    await expect(page.getByRole('switch', { checked: true })).toHaveCount(2)
+    await button(page, 'Cancel isolation').click()
+    await button(page, 'Isolate Urinary System').click()
+    await expect(page.getByText('Could not isolate system')).toBeVisible()
+    await expect(page.getByRole('switch', { checked: true })).toHaveCount(2)
+    expect(await state(page, 'camera')).toEqual(initial)
+    await shot(page, 'isolation-failure')
+    await button(page, 'Retry Urinary System').click()
+    await expect(page.getByText('Viewing Urinary System', { exact: true })).toBeVisible()
+    done()
+    await expect(canvas(page)).toHaveAttribute('data-digestive-system-triangles', '606558')
+    await expect(page.getByText('Viewing Urinary System', { exact: true })).toBeVisible()
+    await expect(page.getByRole('switch', { checked: true })).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await ready(page)
+    expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1, [digestive]: 1, [urinary]: 2 })
+  } finally { done() }
+})
+
+test('mobile sheet reserves model space and keeps camera stable during gestures', async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    await page.goto(url)
+    await ready(page)
+    const stage = page.getByRole('main')
+    const resizedCanvas = async () => {
+      await expect.poll(() => canvas(page).evaluate(element => {
+        const surface = element as HTMLCanvasElement
+        const host = element.closest('.viewport')!.getBoundingClientRect()
+        return Math.abs(surface.height - host.height * surface.width / host.width)
+      })).toBeLessThan(2)
+      await painted(page)
+    }
+    const pose = await state(page, 'camera')
+    const closed = (await stage.boundingBox())!.height
+    await shot(page, 'mobile-sheet-collapsed')
+    await sheet(page).tap()
+    await expect(sheet(page)).toHaveAttribute('aria-expanded', 'true')
+    const half = (await stage.boundingBox())!.height
+    expect(half).toBeLessThan(closed)
+    await resizedCanvas()
+    await shot(page, 'mobile-sheet-half')
+    await slider(page, 'Muscular System').fill('23')
+    expect(await state(page, 'camera')).toEqual(pose)
+    await shot(page, 'mobile-opacity')
+    const handle = (await button(page, 'Resize layer sheet').boundingBox())!
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 70 }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(button(page, 'Show less')).toBeVisible()
+    expect((await stage.boundingBox())!.height).toBeLessThan(half)
+    expect(await state(page, 'camera')).toEqual(pose)
+    await layerSwitch(page, 'Urinary System').scrollIntoViewIfNeeded()
+    await expect(layerSwitch(page, 'Urinary System')).toBeInViewport()
+    await resizedCanvas()
+    await shot(page, 'mobile-sheet-expanded')
+    await button(page, 'Show less').tap()
+    await sheet(page).tap()
+    await expect(sheet(page)).toHaveAttribute('aria-expanded', 'false')
+    await sheet(page).tap()
+    await button(page, 'Isolate Digestive System').tap()
+    await expect(page.getByText('Viewing Digestive System', { exact: true })).toBeVisible()
+    await expectFramed(page)
+    await shot(page, 'mobile-isolated')
+    await page.keyboard.press('Escape')
+    await expect(sheet(page)).toBeFocused()
+    await expect(page.getByText('Viewing Digestive System', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await ready(page)
+    await expect(button(page, 'Reset camera')).toBeInViewport()
+  } finally { await page.close() }
+})
+
+test('cursor zoom moves the orbit target and motion can be interrupted', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  const box = (await canvas(page).boundingBox())!
+  const initial = await state(page, 'target')
+  const initialDistance = await distance(page)
+  // Screen positions for head, chest, hand, abdomen, feet and empty space.
+  for (const [x, y] of [[.50,.14], [.50,.31], [.577,.56], [.50,.44], [.51,.91], [.23,.46]]) {
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y)
+    await page.mouse.wheel(0, -132)
+    await expect.poll(() => distance(page)).toBeLessThan(initialDistance)
+    await expect.poll(() => state(page, 'target')).not.toEqual(initial)
+    await button(page, 'Reset camera').click()
+  }
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5)
+  for (let index = 0; index < 12; index++) await page.mouse.wheel(0, -1200)
+  await expect.poll(() => distance(page)).toBeCloseTo(.08, 3)
+  for (let index = 0; index < 12; index++) await page.mouse.wheel(0, 1200)
+  await expect.poll(() => distance(page)).toBeCloseTo(12, 2)
+  await button(page, 'Reset camera').click()
+  await expectFramed(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await button(page, 'Back view').click()
+  await expect(canvas(page)).toHaveAttribute('data-transitioning', 'true')
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5)
+  await page.mouse.down()
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  await page.mouse.move(box.x + box.width * .5 + 25, box.y + box.height * .5)
+  await page.mouse.up()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await button(page, 'Front view').click()
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  await expectFramed(page)
 })

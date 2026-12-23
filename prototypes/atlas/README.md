@@ -1,6 +1,6 @@
 # Isolated Anatomy Atlas prototype
 
-The product owner accepted Task 15.3A as an isolated technical prototype. The 15.3B continuation retains Muscular System and Skeletal System as independent entry requests at 100% opacity. Muscular Insertions, Respiratory System, Digestive System and Urinary System (partial) load on explicit activation in the same full-body scene. The updated output awaits owner review. The prototype runs separately from Clinora beta. The binaries remain within the [internal license boundary](../../docs/atlas-asset-pipeline.md#license-and-release-boundary).
+The product owner accepted Task 15.3A as an isolated technical prototype. The 15.3B continuation retains Muscular System and Skeletal System as independent entry requests at 100% opacity. Muscular Insertions, Respiratory System, Digestive System and Urinary System (partial) load on explicit activation in the same full-body scene. The owner accepted the six-layer technical baseline. The compact workspace and system interactions await visual review. The prototype runs separately from Clinora beta. The binaries remain within the [internal license boundary](../../docs/atlas-asset-pipeline.md#license-and-release-boundary).
 
 ## Run locally
 
@@ -34,9 +34,12 @@ React and React DOM 19.3.1, TypeScript 7.0.2, and Vite 8.4.2 match the beta tool
 
 ## Viewer
 
-- Drag with the left mouse button or one finger to rotate. Right-drag or move two fingers together to pan. Scroll or pinch to zoom.
+- Drag with the left mouse button or one finger to rotate. Right-drag or move two fingers together to pan. Wheel zoom follows the cursor. Pinch zoom works on touch. The default camera fits the whole body inside the canvas. Default framing follows window resizing until the camera is manually adjusted.
 - Use **Front**, **Back**, **Left**, and **Right** for anatomical views. Focus the viewport and use arrow keys to pan, **+**/**−** to zoom, and **Home** to reset the camera.
-- **Reset camera** preserves layer settings. **Reset viewer** restores the two entry layers at 100% and the front view, hides resident optional layers, restores their sliders and cancels pending optional loads. **Hide panel** changes only the sidebar. **Focus view** increases space. **Escape** exits it.
+- The switch sits beside each system name. Turning a system off hides its slider. At zero opacity an enabled system stays adjustable. Turning it off and back on restores its last positive opacity.
+- **Focus** aims the camera at a loaded system. Opaque foreground layers can still cover the system. **Isolate** can load a disabled system and keeps the previous view during loading or failure. A successful isolation shows the target at 100%. Switching between isolated systems keeps one exploration snapshot. **Restore view** restores the earlier camera and layer settings. Using a visibility switch exits isolation and applies the requested change.
+- **Reset camera** frames the active isolation or returns to the default full-body camera. **Reset viewer** exits isolation, restores the default layers and camera, and cancels pending optional loads. Camera transitions respect reduced motion and stop on orbit input.
+- **Clean view** hides layer controls. The phone bottom sheet opens halfway or expands using the handle or buttons. **Escape** closes open disclosures and sheets before leaving Clean view or isolation. The coverage buttons describe gaps in Respiratory, Digestive and Urinary. The urinary layer represents both kidneys, both ureters and the bladder.
 - A layer starts downloading on activation. Rapid hide/show changes share one in-flight request. A late completion respects current visibility. A hidden resident asset reappears without downloading or decoding. A zero-opacity layer contributes neither colour nor depth. Failures have per-layer retry. WebGL recovery creates a new canvas and reloads only previously requested layers, preserving visibility and opacity.
 - Each mounted revision owns its decoded scene, geometries, materials and textures. HTTP delivery uses `no-store`. Response bytes are transient, decoded resources stay in the viewer session, and Three.js uploads rendered resources to the GPU. Teardown, including the explicit WebGL recovery path, aborts fetch, disposes owned resources and controls, and disposes results returned after an uncancellable parse. There is no eviction policy or cross-session decoded cache.
 
@@ -55,4 +58,4 @@ npm.cmd --prefix prototypes/atlas run build
 npm.cmd --prefix prototypes/atlas test
 ```
 
-Playwright defaults to installed Chrome. Use `ATLAS_TEST_CHANNEL=msedge` for installed Edge or `ATLAS_TEST_SOFTWARE=1` for SwiftShader in Chromium. It reuses or starts the loopback server. Continuation screenshots, inventory and test results stay under ignored `Clinora-Assets/working/atlas-15-3b-visceral/`. Earlier 15.3B evidence remains under `atlas-15-3b/`. Device measurements follow the [benchmark protocol](../../docs/atlas-performance.md).
+Playwright defaults to installed Chrome. Use `ATLAS_TEST_CHANNEL=msedge` for installed Edge or `ATLAS_TEST_SOFTWARE=1` for SwiftShader in Chromium. It reuses or starts the loopback server. UX screenshots and test results stay under ignored `Clinora-Assets/working/atlas-15-3b-ux/`. Earlier asset and viewer evidence remains under `atlas-15-3b-visceral/` and `atlas-15-3b/`. Device measurements follow the [benchmark protocol](../../docs/atlas-performance.md).
