@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
-export const evidence = fileURLToPath(new URL('../../Clinora-Assets/working/atlas-musculoskeletal-preview/', import.meta.url))
+export const evidence = fileURLToPath(new URL('../../Clinora-Assets/working/atlas-15-3b-visceral/', import.meta.url))
 export const url = 'http://127.0.0.1:4183'
 
 export default defineConfig({

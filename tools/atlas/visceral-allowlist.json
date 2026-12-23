@@ -1,0 +1,129 @@
+{
+  "source_manifest_sha256": "33bc3b5f1a90a57dfc83d0b96158c3f56dc1aef1d3f43bb7ef9c0178f63aecf3",
+  "layers": {
+    "respiratory-system": {
+      "objects": [
+        "Bronchi",
+        "Epiglottis",
+        "Inferior lobe of left lung",
+        "Inferior lobe of right lung",
+        "Main bronchus.l",
+        "Main bronchus.r",
+        "Middle lobe of right lung",
+        "Superior lobe of left lung",
+        "Superior lobe of right lung",
+        "Trachea"
+      ],
+      "landmarks": {
+        "neck": [
+          "Epiglottis"
+        ],
+        "chest": [
+          "Superior lobe of left lung"
+        ],
+        "upper-trunk": [
+          "Inferior lobe of right lung"
+        ]
+      }
+    },
+    "digestive-system": {
+      "objects": [
+        "Anterior lateral segment of liver (VI)",
+        "Anterior medial segment of liver (V)",
+        "Ascending colon",
+        "Descending colon",
+        "Duodenum",
+        "Free taenia",
+        "Gallbladder",
+        "Gingiva of lower jaw",
+        "Gingiva of upper jaw",
+        "Left anterior lateral segment of liver (III)",
+        "Left medial segment of liver",
+        "Left posterior lateral segment of liver (II)",
+        "Mesocolic taenia",
+        "Oesophagus.001",
+        "Omental taenia",
+        "Pancreas",
+        "Pancreatic duct",
+        "Posterior lateral segment of liver (VII)",
+        "Posterior medial segment of liver (VIII)",
+        "Posterior segment of liver (I)",
+        "Sigmoid colon.001",
+        "Small intestine",
+        "Stomach.001",
+        "Sublingual gland.l",
+        "Sublingual gland.r",
+        "Submandibular gland.l",
+        "Submandibular gland.r",
+        "Tongue",
+        "Transverse colon",
+        "Uvula of palate",
+        "Vermiform appendix"
+      ],
+      "landmarks": {
+        "neck": [
+          "Oesophagus.001"
+        ],
+        "upper-trunk": [
+          "Stomach.001",
+          "Anterior medial segment of liver (V)"
+        ],
+        "pelvis": [
+          "Sigmoid colon.001"
+        ]
+      }
+    },
+    "urinary-system": {
+      "objects": [
+        "Kidney.l",
+        "Kidney.r",
+        "Ureter.l",
+        "Ureter.r",
+        "Urinary bladder"
+      ],
+      "landmarks": {
+        "upper-trunk": [
+          "Kidney.l",
+          "Kidney.r"
+        ],
+        "pelvis": [
+          "Urinary bladder"
+        ]
+      }
+    }
+  },
+  "references": {
+    "skeletal-system": {
+      "directory": "baseline",
+      "landmarks": {
+        "neck": "head",
+        "chest": "right-shoulder",
+        "upper-trunk": "right-shoulder",
+        "pelvis": "pelvis"
+      }
+    },
+    "muscular-system": {
+      "directory": "baseline-muscular",
+      "landmarks": {
+        "neck": "neck",
+        "chest": "chest",
+        "upper-trunk": "back",
+        "pelvis": "pelvis"
+      }
+    }
+  },
+  "exclusions": {
+    "Trachea.001": "Overlapping alternative to the longer named Trachea placement",
+    "Left inferior lobar bronchus": "Separate branch exemplar overlaps the bilateral Bronchi trees",
+    "Superior left lobar bronchus": "Separate branch exemplar overlaps the bilateral Bronchi trees",
+    "Apical segmental bronchus of right lung (BI)": "Separate branch exemplar overlaps the bilateral Bronchi trees",
+    "Oesophagus": "Overlapping alternative; selected Oesophagus.001 extends more inferiorly",
+    "Gingiva (inferior)": "Overlapping alternative to Gingiva of lower jaw",
+    "Gingiva (superior)": "Overlapping alternative to Gingiva of upper jaw",
+    "Bladder": "Alternative bladder placement lower than the ureter ends; retain the validated Urinary bladder landmark",
+    "Urethra": "Shared urinary/reproductive region; extent and sex unresolved",
+    "Male urethra": "Shared urinary/reproductive region; omitted from partial coverage",
+    "External anal sphincter.l": "Verified same placement; existing Muscular System owns rendering",
+    "External anal sphincter.r": "Verified same placement; existing Muscular System owns rendering"
+  }
+}

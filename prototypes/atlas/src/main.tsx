@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
 import '@fontsource-variable/dm-sans'
 import { AtlasScene, type CameraAction, type View } from './scene'
-import { initialLayers, layers, type LayerId, type LayerState, type LoadState } from './layers'
+import { initialLayers, isDisplayed, layers, type LayerId, type LayerState, type LoadState } from './layers'
 import './style.css'
 
 const icons = {
@@ -53,25 +53,39 @@ function Atlas() {
   const panelToggle = useRef<HTMLButtonElement>(null)
   const focusToggle = useRef<HTMLButtonElement>(null)
   const loseContext = useCallback(() => setContextLost(true), [])
-  const patchLayer = useCallback((id: LayerId, patch: Partial<LayerState>) => {
-    setLayerStates(previous => ({ ...previous, [id]: { ...previous[id], ...patch } }))
+  const updateLayer = useCallback((id: LayerId, update: (layer: LayerState) => LayerState) => {
+    setLayerStates(previous => {
+      const layer = update(previous[id])
+      return layer === previous[id] ? previous : { ...previous, [id]: layer }
+    })
   }, [])
-  const onLoad = useCallback((id: LayerId, status: LoadState) => patchLayer(id, { status }), [patchLayer])
+  const onLoad = useCallback((id: LayerId, attempt: number, status: LoadState) => {
+    updateLayer(id, layer => layer.attempt === attempt && layer.status === 'loading' ? { ...layer, status } : layer)
+  }, [updateLayer])
   const states = Object.values(layerStates)
   const ready = !contextLost && states.some(layer => layer.status === 'ready')
-  const pending = states.some(layer => layer.status === 'idle' || layer.status === 'loading')
+  const pending = states.some(layer => layer.status === 'loading')
   const failed = states.filter(layer => layer.status === 'error').length
-  const displayed = states.filter(layer => layer.status === 'ready' && layer.visible && layer.opacity > 0).length
+  const displayed = states.filter(isDisplayed).length
   const camera = (action: CameraAction) => navigation.current?.(action)
   const resetViewer = () => {
-    setLayerStates(previous => Object.fromEntries(layers.map(({ id }) => [
-      id, { ...previous[id], visible: true, opacity: 100 },
-    ])) as typeof previous)
+    setLayerStates(previous => {
+      const defaults = initialLayers()
+      for (const { id, defaultVisible } of layers) {
+        const layer = previous[id]
+        const retain = layer.status === 'ready' || (defaultVisible && layer.status === 'loading')
+        defaults[id].status = retain ? layer.status : defaults[id].status
+        defaults[id].attempt = retain ? layer.attempt : layer.attempt + 1
+      }
+      return defaults
+    })
     camera('reset')
   }
   const retryRenderer = () => {
     setLayerStates(previous => Object.fromEntries(layers.map(({ id }) => [
-      id, { ...previous[id], status: 'idle' },
+      id, previous[id].status === 'idle' ? previous[id] : {
+        ...previous[id], status: 'loading', attempt: previous[id].attempt + 1,
+      },
     ])) as typeof previous)
     setContextLost(false)
     setRendererAttempt(value => value + 1)
@@ -129,13 +143,16 @@ function Atlas() {
         <aside className="controls" id="layer-controls" aria-label="Layer controls" hidden={!panelOpen || focused}>
           <div className="panel-heading"><Icon name="layers" /><h2>Layers</h2></div>
           {layers.map(({ id, label }) => {
-            const { visible, opacity, status, attempt } = layerStates[id]
+            const { visible, opacity, status } = layerStates[id]
             return <section className="layer" key={id} aria-label={label}>
             <div className="layer-row">
               <span className={`layer-color ${id}`} />
               <strong>{label}</strong>
               <button type="button" className="icon-button" aria-label={`${visible ? 'Hide' : 'Show'} ${label}`}
-                aria-pressed={visible} disabled={contextLost} onClick={() => patchLayer(id, { visible: !visible })}>
+                aria-pressed={visible} disabled={contextLost} onClick={() => updateLayer(id, layer => ({
+                  ...layer, visible: !layer.visible,
+                  status: layer.status === 'idle' ? 'loading' : layer.status,
+                }))}>
                 <Icon name={visible ? 'eye' : 'hide'} />
               </button>
             </div>
@@ -145,17 +162,23 @@ function Atlas() {
             </div>
             <input id={id + '-opacity'} aria-label={label + ' opacity'} type="range" min="0" max="100"
               value={opacity} disabled={contextLost}
-              onChange={event => patchLayer(id, { opacity: event.currentTarget.valueAsNumber })} />
-            {!contextLost && (status === 'loading' || status === 'idle') && <small role="status">Loading {label}</small>}
+              onChange={event => {
+                const opacity = event.currentTarget.valueAsNumber
+                updateLayer(id, layer => ({ ...layer, opacity }))
+              }} />
+            {!contextLost && status === 'idle' && <small>Not loaded</small>}
+            {!contextLost && status === 'loading' && <small role="status">Loading {label}</small>}
+            {!contextLost && status === 'ready' && <small>{isDisplayed(layerStates[id]) ? 'Visible' : 'Loaded · Hidden'}</small>}
             {!contextLost && status === 'error' && <div className="layer-error" role="alert">
               <p>{label} couldn’t load.</p>
-              <button type="button" className="action" onClick={() => patchLayer(id, { status: 'loading', attempt: attempt + 1 })}>
+              <button type="button" className="action" onClick={() => updateLayer(id, layer => layer.status === 'error'
+                ? { ...layer, status: 'loading', attempt: layer.attempt + 1 } : layer)}>
                 Retry {label}
               </button>
             </div>}
             </section>
           })}
-          <button className="reset-viewer" type="button" disabled={!ready} onClick={resetViewer}>
+          <button className="reset-viewer" type="button" disabled={contextLost} onClick={resetViewer}>
             <Icon name="reset" />Reset viewer
           </button>
         </aside>

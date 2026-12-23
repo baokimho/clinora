@@ -42,6 +42,21 @@ Record the build and asset revisions, browser, viewport, device pixel ratio, qua
 
 Use N/A with a reason for unavailable measurements. Record failed configurations and observed limits. A device can qualify for one approved layer combination even if a heavier combination needs fallback. Keep the source geometry counts as context and the [export baseline](atlas-asset-pipeline.md#export-and-reimport-checks) as the comparison for optimization. The former 4 MiB single-leg proposal is retired for full-body evaluation. No replacement budget or benchmark outcome is recorded.
 
+## Task 15.3B transparency observations
+
+An Edge WebGL 2 comparison on Intel UHD via ANGLE/D3D11 used the same front and neck views with Nervous System at 100%, Muscular System at 15% and Skeletal System at 30%. Forcing front faces only at reduced opacity made the abdomen and neck lighter, but uneven density persisted. Back faces contributed to the effect. Multiple distinct front faces still blend, and transparent objects are sorted at object granularity. With identical alpha and colour, five 15% fragments accumulate to about 56% opacity before other occlusion is considered. Depth testing preserves occlusion by opaque geometry. Transparent materials disable depth writes so intersecting surfaces can still contribute.
+
+The prototype retains authored double-sided materials. Opaque layers can obscure structures behind them, and low-opacity overlays still vary in density around the abdomen and neck. A per-layer compositor could enforce one layer-level alpha, but would need a depth strategy for interleaved systems and extra render targets or passes. Evaluate that trade-off only if learning or device evidence warrants it. The browser comparison and screenshots are visual evidence, and device frame time, GPU memory and transfer remain for the benchmark steps.
+
+Desktop, tablet and narrow-phone screenshots show the default feet above the camera controls. The phone drawer scrolls independently. The insertion patches visually align with skeletal landmarks in the inspected views. The nervous-only rendering exposes source asymmetry and thin geometry. The four-layer opaque view obscures much of the nerve geometry, while transparent reference layers reveal more. Approved combinations and close-ups are in `Clinora-Assets/working/atlas-15-3b/review-rendering.png`; the opacity comparison and layout review are in `review-opacity-layout.png` in the same directory.
+
+
+## Task 15.3B visceral visual review
+
+The local Edge ANGLE/D3D11 captures show the internal systems centered in their existing body positions. In isolation, the lungs sit in the rib cage, the liver and stomach occupy the upper abdomen, and the kidneys are clearer from the back. Dark original organ colours and opaque lung lobes can obscure underlying structures. The airway between the epiglottis and trachea and several digestive transition regions have source coverage gaps. At 15% muscular opacity, layered surfaces still darken the neck and abdomen. A 10% muscular and 20% skeletal reference view leaves more of the internal systems visible. The prototype keeps manual opacity and the existing translucent depth behaviour.
+
+The comparison, close-ups and responsive captures are in `Clinora-Assets/working/atlas-15-3b-visceral/`, including `review-combinations.png` and `review-details-layout.png`. These views show technical placement and appearance. Real-device timing, memory and bandwidth measurements remain for 15.4–15.5.
+
 ## Blank result templates
 
 | Build / asset / variant | Device / OS / browser | Viewport / quality / network | Scenario / layers / camera path | Predeclared metrics, thresholds and decision rule |

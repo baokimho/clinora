@@ -113,7 +113,7 @@ Repo có thể thay đổi sau ngày xuất. Khi tài liệu và code lệch nha
 #### 15 · Full-Body 3D Technical Feasibility
 
 - [ ] Dev · Cần 14.
-- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A–15.2C. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng và bảy baseline GLB nội bộ. Chủ sản phẩm đã chấp nhận [15.3A](../prototypes/atlas/README.md) ở phạm vi prototype kỹ thuật với hệ cơ và hệ xương. Task 15 đang thực hiện. Chưa bắt đầu 15.3B và chưa đo benchmark trên thiết bị.
+- **Trạng thái.** Đã hoàn thành 15.1 và 15.2A–15.2C. [Báo cáo kiểm kê](atlas-inspection.md) ghi bằng chứng và bảy baseline GLB nội bộ. Chủ sản phẩm đã chấp nhận 15.3A ở phạm vi prototype kỹ thuật. [Prototype 15.3B](../prototypes/atlas/README.md) tải hệ cơ và xương khi mở, tải điểm bám cơ, hệ hô hấp, tiêu hóa và một phần hệ tiết niệu theo yêu cầu trong cùng viewer. Tạm hoãn hệ thần kinh vì độ phủ giải phẫu. Hai GLB tuần hoàn và nội tạng gộp vẫn bị chặn. Task 15 đang thực hiện, chờ chủ sản phẩm xem kết quả cập nhật của 15.3B. Chưa triển khai browser picking hoặc đo benchmark trên thiết bị.
 - **Phạm vi.** Thử nội bộ toàn thân đa lớp trước 1G, giữ nguyên Blender gốc. Năm vùng chi dưới thuộc giả thuyết nội dung ở nhánh học viên. Năm bước dưới đây thuộc cùng Task 15.
 
 | Bước | Thực hiện và bằng chứng cần lưu |

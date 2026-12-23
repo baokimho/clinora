@@ -40,7 +40,7 @@ Curve-derived nodes retain their source object and curve datablock references. A
 4. Extend in turn to muscular system, muscular insertions, cardiovascular system, nervous system, and visceral systems. Record omissions and unresolved dependencies. Test each candidate both alone and in overlapping layers. Enumerate missing, duplicate and ambiguous mapping targets. Geometry inventory and alignment checks leave anatomical completeness subject to review.
 5. Compare changed exports against the baseline with the same checks and the [benchmark protocol](atlas-performance.md). Keep revisions and mappings paired so a failed optimization can be discarded.
 
-Rendering happens on the learner’s device. Store binaries outside PostgreSQL, which can hold metadata, mappings and learning data. Object storage and CDN choices remain open. The [15.3A prototype](../prototypes/atlas/README.md) serves two unchanged internal GLBs through exact loopback endpoints.
+Rendering happens on the learner’s device. Store binaries outside PostgreSQL, which can hold metadata, mappings and learning data. Object storage and CDN choices remain open. The [15.3B prototype](../prototypes/atlas/README.md) serves three unchanged baseline GLBs and three validated visceral subsets through exact loopback endpoints. The subset tool uses a revision-pinned object allowlist, copies reachable resources and transforms, and validates selections and alignment. See the [visceral audit](atlas-inspection.md#task-153b-visceral-separation) and [reproduction command](../tools/atlas/README.md#task-153b-derived-visceral-layers).
 
 ## License and release boundary
 

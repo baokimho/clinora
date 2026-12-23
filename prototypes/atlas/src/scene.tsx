@@ -3,7 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { Box3, Group, Mesh, PerspectiveCamera, Texture, Vector3, type Material, type Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { assetUrl, layers, type LayerId, type LayerState, type LayerStates, type LoadState } from './layers'
+import { assetUrl, isDisplayed, layers, sharedPlacements, type LayerId, type LayerStates } from './layers'
 
 export type View = 'front' | 'back' | 'left' | 'right'
 export type CameraAction = View | 'reset' | 'in' | 'out' | 'pan-left' | 'pan-right' | 'pan-up' | 'pan-down'
@@ -36,31 +36,34 @@ function disposeModel(model: Object3D) {
     }
     material.dispose()
   }
+  const bitmaps = new Set<ImageBitmap>()
   for (const texture of textures) {
     texture.dispose()
-    if (typeof ImageBitmap !== 'undefined' && texture.image instanceof ImageBitmap) texture.image.close()
+    if (typeof ImageBitmap !== 'undefined' && texture.image instanceof ImageBitmap) bitmaps.add(texture.image)
   }
+  for (const bitmap of bitmaps) bitmap.close()
 }
 
-type LoadCallback = (id: LayerId, state: LoadState) => void
+type LoadCallback = (id: LayerId, attempt: number, state: 'ready' | 'error') => void
 type BoundsCallback = (id: LayerId, box: Box3 | null) => void
 
-function LayerAsset({ id, state, onLoad, onBounds }: {
+function LayerAsset({ id, layerStates, onLoad, onBounds }: {
   id: LayerId
-  state: LayerState
+  layerStates: LayerStates
   onLoad: LoadCallback
   onBounds: BoundsCallback
 }) {
   const { gl, invalidate } = useThree()
   const host = useRef<Group>(null)
   const applyLayer = useRef<(() => void) | null>(null)
-  const current = useRef(state)
+  const state = layerStates[id]
+  const current = useRef(layerStates)
   const { attempt, opacity, visible } = state
 
   useLayoutEffect(() => {
-    current.current = state
+    current.current = layerStates
     applyLayer.current?.()
-  }, [state])
+  }, [layerStates])
 
   useEffect(() => {
     const group = host.current
@@ -71,7 +74,6 @@ function LayerAsset({ id, state, onLoad, onBounds }: {
       // StrictMode's rehearsal cleans up before the fetch starts.
       await Promise.resolve()
       if (controller.signal.aborted) return
-      onLoad(id, 'loading')
       try {
         const response = await fetch(assetUrl(id), { signal: controller.signal })
         if (!response.ok) throw new Error('Layer request failed')
@@ -88,8 +90,12 @@ function LayerAsset({ id, state, onLoad, onBounds }: {
         const materials = Array.from(surfaceMaterials(owned), material => ({
           material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite,
         }))
+        const shared = sharedPlacements.flatMap(({ name, owners }) => {
+          const placement = owners.some(owner => owner === id) && owned?.getObjectByName(name)
+          return placement ? [{ placement, owners }] : []
+        })
         applyLayer.current = () => {
-          const alpha = current.current.opacity / 100
+          const alpha = current.current[id].opacity / 100
           for (const original of materials) {
             const { material } = original
             material.opacity = original.opacity * alpha
@@ -99,6 +105,17 @@ function LayerAsset({ id, state, onLoad, onBounds }: {
               material.transparent = transparent
               material.needsUpdate = true
             }
+          }
+          for (const { placement, owners } of shared) {
+            // One visible copy, using the highest active opacity. Ties follow the verified owner order.
+            const winner = owners.reduce<LayerId | undefined>((best, owner) => {
+              const candidate = current.current[owner]
+              return isDisplayed(candidate) && (!best || candidate.opacity > current.current[best].opacity) ? owner : best
+            }, undefined)
+            placement.visible = winner === id
+          }
+          if (import.meta.env.DEV && shared.length) {
+            gl.domElement.setAttribute(`data-${id}-shared`, String(shared.filter(({ placement }) => placement.visible).length))
           }
           invalidate()
         }
@@ -114,14 +131,14 @@ function LayerAsset({ id, state, onLoad, onBounds }: {
           })
           gl.domElement.setAttribute(`data-${id}-triangles`, String(triangles))
         }
-        onLoad(id, 'ready')
+        onLoad(id, attempt, 'ready')
       } catch {
         if (owned) {
           disposeModel(owned)
           owned = undefined
           onBounds(id, null)
         }
-        if (!controller.signal.aborted) onLoad(id, 'error')
+        if (!controller.signal.aborted) onLoad(id, attempt, 'error')
       }
     }
     void load()
@@ -129,6 +146,7 @@ function LayerAsset({ id, state, onLoad, onBounds }: {
       controller.abort()
       applyLayer.current = null
       gl.domElement.removeAttribute(`data-${id}-triangles`)
+      gl.domElement.removeAttribute(`data-${id}-shared`)
       if (owned) {
         disposeModel(owned)
         onBounds(id, null)
@@ -136,7 +154,7 @@ function LayerAsset({ id, state, onLoad, onBounds }: {
     }
   }, [attempt, gl, id, invalidate, onBounds, onLoad])
 
-  return <group ref={host} visible={visible && opacity > 0} />
+  return <group ref={host} visible={state.status === 'ready' && visible && opacity > 0} />
 }
 
 type SceneProps = {
@@ -152,11 +170,15 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
   const layerBounds = useRef(new Map<LayerId, Box3>())
   const fitBounds = useRef<Box3 | null>(null)
   const onBounds = useCallback<BoundsCallback>((id, box) => {
-    const first = layerBounds.current.size === 0
+    const first = fitBounds.current === null
     if (box) layerBounds.current.set(id, box)
     else layerBounds.current.delete(id)
-    fitBounds.current = layerBounds.current.size ? new Box3() : null
-    for (const bounds of layerBounds.current.values()) fitBounds.current?.union(bounds)
+    const defaults = new Box3()
+    for (const layer of layers) {
+      const bounds = layerBounds.current.get(layer.id)
+      if (layer.defaultVisible && bounds) defaults.union(bounds)
+    }
+    fitBounds.current = defaults.isEmpty() ? layerBounds.current.values().next().value ?? null : defaults
     if (first && box) navigation.current?.('reset')
   }, [navigation])
 
@@ -234,7 +256,9 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
       <hemisphereLight args={['#fcfdff', '#8f929d', 2.1]} />
       <directionalLight position={[2, 4, 3]} intensity={2.35} color="#fff5e5" />
       <directionalLight position={[-3, 1, -2]} intensity={1.25} color="#d8e8ff" />
-      {layers.map(({ id }) => <LayerAsset key={id} id={id} state={layerStates[id]} onLoad={onLoad} onBounds={onBounds} />)}
+      {layers.map(({ id, revision }) => layerStates[id].status !== 'idle' && (
+        <LayerAsset key={revision} id={id} layerStates={layerStates} onLoad={onLoad} onBounds={onBounds} />
+      ))}
     </>
   )
 }

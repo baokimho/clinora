@@ -67,6 +67,10 @@ h2 { margin: 0; letter-spacing: -.025em; font-size: 17px; }
 .layer-color { width: 9px; height: 9px; border: 1px solid #7c8faa; border-radius: 50%; background: #bac9e2; }
 .layer-color.muscular-system { background: #bd786f; border-color: #a05e54; }
 .layer-color.skeletal-system { background: #e6d7bc; border-color: #aa997e; }
+.layer-color.muscular-insertions { background: #82bca8; border-color: #537d70; }
+.layer-color.respiratory-system { background: #bc8daa; border-color: #805871; }
+.layer-color.digestive-system { background: #cba772; border-color: #876740; }
+.layer-color.urinary-system { background: #99aec9; border-color: #5c7693; }
 .layer-row strong { flex: 1; font-size: 14px; }
 .icon-button {
   width: 44px; height: 44px; display: grid; place-items: center; border: 0;

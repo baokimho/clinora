@@ -70,3 +70,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Systems baseline failed. See the run log and c
 This mode exports Cardiovascular System, Nervous System, and Visceral Systems separately. Curves with evaluated surfaces become one mesh per source object, keeping its authored bevel, radius, and placement. The report lists spline properties, evaluated bounds, material conversion, and exclusions. Independent reimport checks each derived surface against all oriented source triangles, including small branches and ends. Use the validation report to review the measured region offsets and the working directory for point projections. Source relationships and formal anatomical IDs still need review.
 
 For a regression run, use each 15.2A and 15.2B command above with fresh output paths. Compare the four GLB digests with the protected originals.
+
+## Task 15.3B derived visceral layers
+
+Use Blender 5.3.1 and the unchanged `baseline`, `baseline-muscular`, and `baseline-systems-confirmed` manifests and files. From the repository root, reuse the source and Blender variables above:
+
+```powershell
+$visceralRoot = 'Clinora-Assets/exports/z-anatomy-1.0'
+$visceralWork = 'Clinora-Assets/working/atlas-15-3b-visceral'
+New-Item -ItemType Directory -Force $visceralWork | Out-Null
+& $atlasBlender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+  --python tools/atlas/derive_visceral.py -- --input $atlasSource --asset-root $visceralRoot `
+  --working $visceralWork --output "$visceralRoot/derived-visceral"
+if ($LASTEXITCODE -ne 0) { throw 'Visceral derivation failed' }
+```
+
+The [allowlist](visceral-allowlist.json) pins the 15.2C manifest and identifies exact technical source object names within its visceral mapping. The command verifies the original Blender digest and all three input manifests before and after work. It copies reviewed flat GLB roots and only their reachable meshes, materials and packed accessor bytes. Repacking writes fresh buffer offsets and zero alignment padding. It validates the new GLBs and maps them back to the original source and parent GLB revision. Each placed mesh remains individually selectable.
+
+Output installs into a new directory only after Blender round-trip and regional alignment pass. The candidate and point projections remain under the working run folder if validation stops. The selected set and exclusions are summarised in the [inspection record](../../docs/atlas-inspection.md#task-153b-visceral-separation). Generated GLBs and reports stay private and ignored.

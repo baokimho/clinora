@@ -4,6 +4,10 @@ import { evidence, url } from '../playwright.config'
 
 const muscle = '/atlas-assets/muscular-system.glb'
 const skeleton = '/atlas-assets/skeletal-system.glb'
+const insertions = '/atlas-assets/muscular-insertions.glb'
+const respiratory = '/atlas-assets/respiratory-system.glb'
+const digestive = '/atlas-assets/digestive-system.glb'
+const urinary = '/atlas-assets/urinary-system.glb'
 const allowedAssets = [muscle, skeleton]
 const canvas = (page: Page) => page.locator('canvas')
 const status = (page: Page) => page.locator('.stage-top').getByRole('status')
@@ -22,6 +26,16 @@ async function ready(page: Page) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 }
 const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, name + '.png') })
+const slider = (page: Page, layer: string) => page.getByRole('slider', { name: `${layer} opacity` })
+const assetCounts = (page: Page) => {
+  const counts: Record<string, number> = {}
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/atlas-assets/')) counts[path] = (counts[path] ?? 0) + 1
+  })
+  return counts
+}
+const painted = (page: Page) => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
 test('desktop render, request isolation and controls', async ({ page, request }) => {
   const assetRequests: string[] = []
@@ -142,10 +156,16 @@ test('desktop render, request isolation and controls', async ({ page, request })
   expect(unexpected).toEqual([])
   expect(externalResponses).toEqual([])
   expect(errors).toEqual([])
-  for (const name of ['body-surface', 'muscular-insertions', 'cardiovascular-system', 'nervous-system', 'visceral-systems']) {
+  await expect(page.getByRole('region', { name: 'Nervous System' })).toHaveCount(0)
+  for (const name of ['body-surface', 'cardiovascular-system', 'nervous-system', 'visceral-systems', 'unknown']) {
     expect((await request.get(`/atlas-assets/${name}.glb`)).status()).toBe(404)
   }
+  for (const asset of [insertions, respiratory, digestive, urinary]) {
+    expect((await request.head(asset)).headers()['content-type']).toBe('model/gltf-binary')
+  }
   expect((await request.get('/@fs/D:/clinora/Clinora-Assets/exports/z-anatomy-1.0/baseline/body-surface.glb')).status()).toBe(403)
+  expect((await request.get('/@fs/D:/clinora/Clinora-Assets/originals/Z-Anatomy/Z-Anatomy.blend')).status()).toBe(403)
+  expect((await request.get('/@fs/D:/clinora/package.json')).status()).toBe(403)
 })
 
 test('musculoskeletal configurations and detailed evidence', async ({ page }) => {
@@ -201,6 +221,8 @@ for (const [width, height] of [[1920, 1080], [1536, 864], [1040, 850], [768, 102
         await button(page, 'Show panel').tap()
         await expect(page.getByRole('slider', { name: 'Muscular System opacity' })).toBeInViewport()
         if (width === 390) await shot(page, 'mobile-layers')
+        await slider(page, 'Respiratory System').scrollIntoViewIfNeeded()
+        await expect(slider(page, 'Respiratory System')).toBeInViewport()
         await button(page, 'Hide panel').tap()
       }
       if (width === 390) {
@@ -351,4 +373,290 @@ test('unavailable WebGL shows a fallback without requesting the model', async ({
   await expect(page.getByRole('alert')).toContainText('3D view unavailable')
   await expect(button(page, 'Retry 3D view')).toBeEnabled()
   expect(requests).toBe(0)
+})
+
+test('extended layers render on demand and preserve the workspace', async ({ page }) => {
+  // Real exports and screenshots exercise several independent configurations on software renderers.
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  const defaults = { [muscle]: 1, [skeleton]: 1 }
+  await page.goto('/')
+  await ready(page)
+  expect(requests).toEqual(defaults)
+  await expect(page.getByText('Not loaded', { exact: true })).toHaveCount(4)
+  await slider(page, 'Respiratory System').fill('80')
+  expect(requests).toEqual(defaults)
+  await button(page, 'Reset viewer').click()
+  expect(requests).toEqual(defaults)
+
+  const frame = await state(page, 'camera')
+  await button(page, 'Show Muscular Insertions').click()
+  await expect(canvas(page)).toHaveAttribute('data-muscular-insertions-triangles', '623592', { timeout: 60_000 })
+  expect(requests).toEqual({ ...defaults, [insertions]: 1 })
+  expect(await state(page, 'camera')).toEqual(frame)
+  await button(page, 'Hide Muscular System').click()
+  await expect(canvas(page)).toHaveAttribute('data-skeletal-system-shared', '2')
+  await painted(page)
+  await shot(page, 'skeletal-insertions')
+  await button(page, 'Hide Skeletal System').click()
+  await expect(status(page)).toHaveText('1 layer visible')
+  await painted(page)
+  await shot(page, 'insertions-only')
+
+  await button(page, 'Hide Muscular Insertions').click()
+  await expect(page.getByText('No layers visible')).toBeVisible()
+  await button(page, 'Show Respiratory System').click()
+  await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772', { timeout: 60_000 })
+  await expect(status(page)).toHaveText('1 layer visible')
+  await painted(page)
+  await shot(page, 'respiratory-only')
+  await button(page, 'Show Skeletal System').click()
+  await slider(page, 'Skeletal System').fill('30')
+  await painted(page)
+  await shot(page, 'respiratory-skeletal-30')
+  await button(page, 'Show Muscular System').click()
+  await slider(page, 'Muscular System').fill('15')
+  await expect(canvas(page)).toHaveAttribute('data-muscular-system-shared', '0')
+  await expect(canvas(page)).toHaveAttribute('data-skeletal-system-shared', '2')
+  await expect(status(page)).toHaveText('3 layers visible')
+  await painted(page)
+  await shot(page, 'respiratory-muscular-15-skeletal-30')
+
+  await slider(page, 'Respiratory System').fill('0')
+  await expect(status(page)).toHaveText('2 layers visible')
+  await painted(page)
+  const zero = await canvas(page).screenshot()
+  await button(page, 'Hide Respiratory System').click()
+  await painted(page)
+  expect((await canvas(page).screenshot()).equals(zero)).toBe(true)
+  await slider(page, 'Respiratory System').fill('100')
+  await painted(page)
+  expect((await canvas(page).screenshot()).equals(zero)).toBe(true)
+  await button(page, 'Show Respiratory System').click()
+  await button(page, 'Show Muscular Insertions').click()
+  await button(page, 'Reset camera').click()
+  await expect(slider(page, 'Muscular System')).toHaveValue('15')
+  await expect(slider(page, 'Skeletal System')).toHaveValue('30')
+  await expect(status(page)).toHaveText('4 layers visible')
+  await painted(page)
+  await shot(page, 'respiratory-insertions-transparent-reference')
+  for (const layer of ['Muscular System', 'Skeletal System']) await slider(page, layer).fill('100')
+  await expect(canvas(page)).toHaveAttribute('data-muscular-system-shared', '2')
+  await expect(canvas(page)).toHaveAttribute('data-skeletal-system-shared', '0')
+  await painted(page)
+  await shot(page, 'musculoskeletal-respiratory-solid')
+  const viewport = page.getByRole('region', { name: 'Interactive anatomy viewport' })
+  for (let i = 0; i < 4; i++) await button(page, 'Zoom in').click()
+  for (let i = 0; i < 5; i++) await viewport.press('ArrowUp')
+  await painted(page)
+  await shot(page, 'extended-chest-closeup')
+  await button(page, 'Reset viewer').click()
+  await ready(page)
+  await expect(page.getByText('Loaded · Hidden', { exact: true })).toHaveCount(2)
+  expect(requests).toEqual({ ...defaults, [respiratory]: 1, [insertions]: 1 })
+  console.log('Atlas GLB requests:', requests)
+})
+
+test('extended layers share in-flight activation and retry only the failed layer', async ({ page }) => {
+  const requests = assetCounts(page)
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**' + respiratory, async route => { await gate; await route.continue() })
+  await page.route('**' + insertions, route => requests[insertions] === 1 ? route.fulfill({ status: 503 }) : route.continue())
+  try {
+    await page.goto('/')
+    await ready(page)
+    await button(page, 'Show Respiratory System').click()
+    await expect(page.getByText('Loading Respiratory System')).toBeVisible()
+    await button(page, 'Hide Respiratory System').click()
+    await button(page, 'Show Respiratory System').click()
+    await button(page, 'Hide Respiratory System').click()
+    await button(page, 'Show Muscular Insertions').click()
+    await expect(page.getByRole('alert')).toContainText('Muscular Insertions')
+    await button(page, 'Back view').click()
+    const camera = await state(page, 'camera')
+    await shot(page, 'optional-failure')
+    await button(page, 'Retry Muscular Insertions').click()
+    await expect(canvas(page)).toHaveAttribute('data-muscular-insertions-triangles', '623592', { timeout: 60_000 })
+    await expect(page.getByText('Loading Respiratory System')).toBeVisible()
+    release()
+    await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772', { timeout: 60_000 })
+    await expect(page.getByText('Loaded · Hidden', { exact: true })).toHaveCount(1)
+    await expect(status(page)).toHaveText('3 layers visible')
+    expect(await state(page, 'camera')).toEqual(camera)
+    expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1, [respiratory]: 1, [insertions]: 2 })
+  } finally {
+    release()
+  }
+})
+
+test('derived organ layers load independently and align in the same scene', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  const seen: Record<string, number> = { [muscle]: 1, [skeleton]: 1 }
+  const muscleLabel = 'Muscular System'
+  const skeletonLabel = 'Skeletal System'
+  const organs = [
+    { label: 'Respiratory System', id: 'respiratory-system', asset: respiratory, triangles: '100772' },
+    { label: 'Digestive System', id: 'digestive-system', asset: digestive, triangles: '606558' },
+    { label: 'Urinary System (partial)', id: 'urinary-system', asset: urinary, triangles: '9504' },
+  ]
+  const capture = async (name: string) => { await painted(page); return shot(page, name) }
+  await page.goto('/')
+  await ready(page)
+  await capture('visceral-default-front')
+  expect(requests).toEqual(seen)
+  await button(page, `Hide ${muscleLabel}`).click()
+  await button(page, `Hide ${skeletonLabel}`).click()
+  await slider(page, muscleLabel).fill('15')
+  await slider(page, skeletonLabel).fill('30')
+  const frame = await state(page, 'camera')
+  for (const organ of organs) {
+    await button(page, `Show ${organ.label}`).click()
+    await expect(canvas(page)).toHaveAttribute(`data-${organ.id}-triangles`, organ.triangles, { timeout: 60_000 })
+    await expect(status(page)).toHaveText('1 layer visible')
+    seen[organ.asset] = 1
+    expect(requests).toEqual(seen)
+    expect(await state(page, 'camera')).toEqual(frame)
+    await expect(slider(page, organ.label)).toHaveValue('100')
+    await capture(`${organ.id}-only`)
+    await button(page, `Show ${skeletonLabel}`).click()
+    await capture(`${organ.id}-skeletal-30`)
+    await button(page, `Show ${muscleLabel}`).click()
+    await expect(slider(page, muscleLabel)).toHaveValue('15')
+    await expect(slider(page, skeletonLabel)).toHaveValue('30')
+    await capture(`${organ.id}-muscular-15-skeletal-30`)
+    await button(page, `Hide ${organ.label}`).click()
+    await button(page, `Hide ${muscleLabel}`).click()
+    await button(page, `Hide ${skeletonLabel}`).click()
+  }
+  for (const { label } of organs.slice(0, 2)) await button(page, `Show ${label}`).click()
+  await expect(status(page)).toHaveText('2 layers visible')
+  await capture('respiratory-digestive')
+  await button(page, `Show ${organs[2].label}`).click()
+  await expect(status(page)).toHaveText('3 layers visible')
+  await capture('all-internal-front')
+  await button(page, `Show ${muscleLabel}`).click()
+  await button(page, `Show ${skeletonLabel}`).click()
+  await slider(page, muscleLabel).fill('10')
+  await slider(page, skeletonLabel).fill('20')
+  await capture('all-internal-muscular-10-skeletal-20')
+  await button(page, 'Show Muscular Insertions').click()
+  await expect(status(page)).toHaveText('6 layers visible', { timeout: 60_000 })
+  seen[insertions] = 1
+  await capture('all-eligible-layers')
+  await button(page, 'Reset camera').click()
+  await expect(slider(page, muscleLabel)).toHaveValue('10')
+  await expect(slider(page, skeletonLabel)).toHaveValue('20')
+  expect(requests).toEqual(seen)
+  console.log('Visceral GLB GET counts:', requests)
+
+  await button(page, 'Hide Muscular Insertions').click()
+  await button(page, `Hide ${muscleLabel}`).click()
+  const viewport = page.getByRole('region', { name: 'Interactive anatomy viewport' })
+  for (const [name, view, up] of [
+    ['chest-lungs', 'Front', 8], ['liver-stomach', 'Front', 5], ['intestinal-region', 'Front', 1],
+    ['kidney-region', 'Back', 4], ['internal-side', 'Left', 5],
+  ] as const) {
+    await button(page, `${view} view`).click()
+    for (let i = 0; i < 5; i++) await button(page, 'Zoom in').click()
+    for (let i = 0; i < up; i++) await viewport.press('ArrowUp')
+    await capture(name)
+  }
+  await button(page, 'Reset viewer').click()
+  await ready(page)
+  for (const { label } of organs) {
+    await expect(button(page, `Show ${label}`)).toHaveAttribute('aria-pressed', 'false')
+    await expect(slider(page, label)).toHaveValue('100')
+  }
+  expect(requests).toEqual(seen)
+})
+
+test('extended reset aborts pending work and ignores a stale failure', async ({ page }) => {
+  await page.addInitScript(asset => {
+    const original = window.fetch
+    let intercepted = false
+    window.fetch = async (input, init) => {
+      if (input !== asset || intercepted) return original(input, init)
+      intercepted = true
+      // Allow an old request to finish even after cancellation, as a decoder can.
+      init?.signal?.addEventListener('abort', () => { document.body.dataset.optionalAborted = 'true' }, { once: true })
+      return original(input)
+    }
+  }, respiratory)
+  const requests = assetCounts(page)
+  let finish!: () => void
+  const gate = new Promise<void>(resolve => { finish = resolve })
+  await page.route('**' + respiratory, async route => {
+    if (requests[respiratory] === 1) {
+      await gate
+      await route.fulfill({ status: 503 })
+    } else await route.continue()
+  })
+  try {
+    await page.goto('/')
+    await ready(page)
+    const started = page.waitForRequest(req => req.url().endsWith(respiratory))
+    await button(page, 'Show Respiratory System').click()
+    await started
+    await button(page, 'Reset viewer').click()
+    await expect(page.locator('body')).toHaveAttribute('data-optional-aborted', 'true')
+    await expect(status(page)).toHaveText('2 layers visible')
+    await expect(page.getByText('Not loaded', { exact: true })).toHaveCount(4)
+    await button(page, 'Show Respiratory System').click()
+    await expect(status(page)).toHaveText('3 layers visible', { timeout: 60_000 })
+    const oldFailure = page.waitForResponse(response => response.url().endsWith(respiratory) && response.status() === 503)
+    finish()
+    await oldFailure
+    await painted(page)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(status(page)).toHaveText('3 layers visible')
+    expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1, [respiratory]: 2 })
+  } finally {
+    finish()
+  }
+})
+
+test('extended context teardown disposes a late decoded model and recovers requested layers', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  await page.evaluate(async () => {
+    const url = performance.getEntriesByType('resource').find(entry => entry.name.includes('GLTFLoader'))?.name
+    if (!url) throw new Error('GLTFLoader module request missing')
+    const { GLTFLoader } = await import(/* @vite-ignore */ url) as typeof import('three/addons/loaders/GLTFLoader.js')
+    const parse = GLTFLoader.prototype.parseAsync
+    GLTFLoader.prototype.parseAsync = async function (...args) {
+      GLTFLoader.prototype.parseAsync = parse
+      const asset = await parse.apply(this, args)
+      const geometries = new Set<import('three').BufferGeometry>()
+      asset.scene.traverse(object => {
+        if ('geometry' in object) geometries.add(object.geometry as import('three').BufferGeometry)
+      })
+      for (const geometry of geometries) geometry.addEventListener('dispose', () => {
+        geometries.delete(geometry)
+        if (!geometries.size) document.body.dataset.lateGeometryDisposed = 'true'
+      })
+      document.body.dataset.decodeHeld = 'true'
+      await new Promise<void>(resolve => document.addEventListener('atlas-test-finish-decode', () => resolve(), { once: true }))
+      return asset
+    }
+  })
+  await button(page, 'Show Respiratory System').click()
+  await expect(page.locator('body')).toHaveAttribute('data-decode-held', 'true', { timeout: 60_000 })
+  await slider(page, 'Respiratory System').fill('35')
+  await button(page, 'Hide Respiratory System').click()
+  await canvas(page).evaluate(element =>
+    (element as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await expect(canvas(page)).toHaveCount(0)
+  await page.evaluate(() => document.dispatchEvent(new Event('atlas-test-finish-decode')))
+  await expect(page.locator('body')).toHaveAttribute('data-late-geometry-disposed', 'true')
+  await button(page, 'Retry 3D view').click()
+  await ready(page)
+  await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772', { timeout: 60_000 })
+  await expect(status(page)).toHaveText('2 layers visible')
+  await expect(slider(page, 'Respiratory System')).toHaveValue('35')
+  await expect(button(page, 'Show Respiratory System')).toBeVisible()
+  expect(requests).toEqual({ [muscle]: 2, [skeleton]: 2, [respiratory]: 2 })
 })
