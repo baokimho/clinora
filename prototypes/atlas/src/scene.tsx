@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Box3, Group, MathUtils, Mesh, PerspectiveCamera, Spherical, Texture, Vector3, type Material, type Object3D } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { assetUrl, isDisplayed, layers, sharedPlacements, type LayerId, type LayerStates } from './layers'
+import {
+  assetResources, assetUrl, cardiovascularResources, isDisplayed, layers, sharedPlacements,
+  type AssetResource, type CardiovascularLayerId, type LayerId, type LayerStates,
+} from './layers'
 
 export type View = 'front' | 'back' | 'left' | 'right'
 export type CameraAction = View | 'reset' | 'in' | 'out' | 'pan-left' | 'pan-right' | 'pan-up' | 'pan-down'
 
-export type CameraPose = { position: [number, number, number]; target: [number, number, number] }
+export type CameraPose = {
+  position: [number, number, number]
+  target: [number, number, number]
+  orientation: [number, number, number, number]
+}
 export type CameraNavigation = {
   move: (action: CameraAction) => void
   focus: (id: LayerId, front?: boolean) => void
+  focusLayers: (ids: readonly LayerId[]) => void
   capture: () => CameraPose
   restore: (pose: CameraPose) => void
 }
@@ -30,15 +38,19 @@ function surfaceMaterials(model: Object3D) {
   return materials
 }
 
-function disposeModel(model: Object3D) {
+function disposeModels(models: readonly Object3D[]) {
   const geometries = new Set<Mesh['geometry']>()
-  const textures = new Set<Texture>()
-  model.removeFromParent()
-  model.traverse(object => {
-    if (object instanceof Mesh) geometries.add(object.geometry)
-  })
+  const materials = new Set<Material>()
+  for (const model of models) {
+    model.removeFromParent()
+    model.traverse(object => {
+      if (object instanceof Mesh) geometries.add(object.geometry)
+    })
+    for (const material of surfaceMaterials(model)) materials.add(material)
+  }
   for (const geometry of geometries) geometry.dispose()
-  for (const material of surfaceMaterials(model)) {
+  const textures = new Set<Texture>()
+  for (const material of materials) {
     for (const value of Object.values(material)) {
       if (value instanceof Texture) textures.add(value)
     }
@@ -55,8 +67,86 @@ function disposeModel(model: Object3D) {
 type LoadCallback = (id: LayerId, attempt: number, state: 'ready' | 'error') => void
 type BoundsCallback = (id: LayerId, box: Box3 | null) => void
 
-function LayerAsset({ id, layerStates, onLoad, onBounds }: {
-  id: LayerId
+type NetworkMembership = { asset_sha256: string; groups: Record<'arteries' | 'veins', number[]> }
+
+function membershipFrom(value: unknown): NetworkMembership {
+  if (!value || typeof value !== 'object' || !('asset_sha256' in value) || !('groups' in value)) {
+    throw new Error('Cardiovascular group mapping is invalid')
+  }
+  const groups = value.groups
+  if (!groups || typeof groups !== 'object' || !('arteries' in groups) || !('veins' in groups)) {
+    throw new Error('Cardiovascular group mapping is incomplete')
+  }
+  const arteries = groups.arteries
+  const veins = groups.veins
+  const validIndices = (indices: unknown): indices is number[] =>
+    Array.isArray(indices) && indices.every(index => Number.isInteger(index) && index >= 0 && index < 414)
+  if (typeof value.asset_sha256 !== 'string' || !validIndices(arteries) || !validIndices(veins) ||
+    arteries.length !== 283 || veins.length !== 131 ||
+    new Set(arteries).size !== arteries.length || new Set(veins).size !== veins.length ||
+    arteries.some(index => veins.includes(index)) ||
+    new Set([...arteries, ...veins]).size !== 414) {
+    throw new Error('Cardiovascular group mapping failed integrity checks')
+  }
+  return { asset_sha256: value.asset_sha256, groups: { arteries, veins } }
+}
+
+function cloneGroupMaterials(model: Object3D) {
+  const clones = new Map<Material, Material>()
+  model.traverse(object => {
+    if (!(object instanceof Mesh)) return
+    const clone = (material: Material) => {
+      let result = clones.get(material)
+      if (!result) {
+        result = material.clone()
+        clones.set(material, result)
+      }
+      return result
+    }
+    object.material = Array.isArray(object.material) ? object.material.map(clone) : clone(object.material)
+  })
+}
+
+function groupViews(asset: GLTF, resource: AssetResource, membership?: NetworkMembership) {
+  const roots = new Map<LayerId, Group>(resource.layerIds.map(id => [id, new Group()]))
+  if (!membership) {
+    if (resource.layerIds.length !== 1) throw new Error('Shared asset lacks group membership')
+    roots.get(resource.layerIds[0])!.add(asset.scene)
+    return roots
+  }
+  if (membership.asset_sha256 !== cardiovascularResources['vascular-network'].revision) {
+    throw new Error('Cardiovascular group mapping targets a different asset revision')
+  }
+  const nodeGroups = new Map<number, CardiovascularLayerId>()
+  for (const id of ['arteries', 'veins'] as const) {
+    for (const index of membership.groups[id]) {
+      if (nodeGroups.has(index)) throw new Error('Cardiovascular group mappings overlap')
+      nodeGroups.set(index, id)
+    }
+  }
+  const counts = new Map<CardiovascularLayerId, number>([['arteries', 0], ['veins', 0]])
+  try {
+    for (const placement of asset.scene.children) {
+      const nodeIndex = asset.parser.associations.get(placement)?.nodes
+      const groupId = typeof nodeIndex === 'number' ? nodeGroups.get(nodeIndex) : undefined
+      if (!groupId) throw new Error('Vascular asset contains an unmapped placement')
+      const clone = placement.clone(true)
+      cloneGroupMaterials(clone)
+      roots.get(groupId)!.add(clone)
+      counts.set(groupId, counts.get(groupId)! + 1)
+    }
+    if (counts.get('arteries') !== 283 || counts.get('veins') !== 131) {
+      throw new Error('Vascular asset placement counts differ from the approved mapping')
+    }
+  } catch (error) {
+    disposeModels([asset.scene, ...roots.values()])
+    throw error
+  }
+  return roots
+}
+
+function LayerAsset({ resource, layerStates, onLoad, onBounds }: {
+  resource: AssetResource
   layerStates: LayerStates
   onLoad: LoadCallback
   onBounds: BoundsCallback
@@ -64,57 +154,98 @@ function LayerAsset({ id, layerStates, onLoad, onBounds }: {
   const { gl, invalidate } = useThree()
   const host = useRef<Group>(null)
   const applyLayer = useRef<(() => void) | null>(null)
-  const state = layerStates[id]
   const current = useRef(layerStates)
-  const { attempt, opacity, visible } = state
+  const owner = useRef<{
+    status: 'idle' | 'loading' | 'ready' | 'error'
+    controller?: AbortController
+    models: Object3D[]
+    roots: Map<LayerId, Group>
+  }>({ status: 'idle', models: [], roots: new Map() })
+  const requestKey = resource.layerIds.map(id =>
+    `${id}:${layerStates[id].status}:${layerStates[id].attempt}`).join('|')
 
   useLayoutEffect(() => {
     current.current = layerStates
-    applyLayer.current?.()
+    if (owner.current.status === 'ready') {
+      applyLayer.current?.()
+      for (const id of resource.layerIds) {
+        const state = layerStates[id]
+        if (state.status === 'loading') onLoad(id, state.attempt, 'ready')
+      }
+    }
   }, [layerStates])
 
   useEffect(() => {
+    if (!resource.layerIds.some(id => layerStates[id].status === 'loading') ||
+      owner.current.status === 'loading' || owner.current.status === 'ready') return
     const group = host.current
     if (!group) return
     const controller = new AbortController()
-    let owned: Object3D | undefined
+    owner.current.status = 'loading'
+    owner.current.controller = controller
     const load = async () => {
-      // StrictMode's rehearsal cleans up before the fetch starts.
       await Promise.resolve()
       if (controller.signal.aborted) return
+      let decoded: GLTF | undefined
       try {
-        const response = await fetch(assetUrl(id), { signal: controller.signal })
+        const [response, membershipResponse] = await Promise.all([
+          fetch(assetUrl(resource.id), { signal: controller.signal }),
+          resource.membershipUrl
+            ? fetch(resource.membershipUrl, { signal: controller.signal })
+            : Promise.resolve(undefined),
+        ])
         if (!response.ok) throw new Error('Layer request failed')
+        let membership: NetworkMembership | undefined
+        if (resource.membershipUrl) {
+          if (!membershipResponse?.ok) throw new Error('Cardiovascular group mapping failed to load')
+          membership = membershipFrom(await membershipResponse.json())
+        }
         const bytes = await response.arrayBuffer()
         if (controller.signal.aborted) return
-        const asset = await new GLTFLoader().parseAsync(bytes, '/atlas-assets/')
+        decoded = await new GLTFLoader().parseAsync(bytes, '/atlas-assets/')
         if (controller.signal.aborted) {
-          disposeModel(asset.scene)
+          disposeModels([decoded.scene])
           return
         }
-        owned = asset.scene
-        const box = new Box3().setFromObject(owned)
-        if (box.isEmpty()) throw new Error('Layer has no renderable bounds')
-        const materials = Array.from(surfaceMaterials(owned), material => ({
-          material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite,
+        const roots = groupViews(decoded, resource, membership)
+        const models = [decoded.scene, ...roots.values()]
+        owner.current.models = models
+        owner.current.roots = roots
+        for (const [id, root] of roots) {
+          group.add(root)
+          const box = new Box3().setFromObject(root)
+          if (box.isEmpty()) throw new Error(`Layer group has no renderable bounds: ${id}`)
+          onBounds(id, box)
+        }
+        const materials = new Map<LayerId, Array<{
+          material: Material; opacity: number; transparent: boolean; depthWrite: boolean
+        }>>()
+        for (const [id, root] of roots) {
+          materials.set(id, Array.from(surfaceMaterials(root), material => ({
+            material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite,
+          })))
+        }
+        const shared = resource.layerIds.flatMap(id => sharedPlacements.flatMap(({ name, owners }) => {
+          const placement = owners.some(ownerId => ownerId === id) && roots.get(id)?.getObjectByName(name)
+          return placement ? [{ id, placement, owners }] : []
         }))
-        const shared = sharedPlacements.flatMap(({ name, owners }) => {
-          const placement = owners.some(owner => owner === id) && owned?.getObjectByName(name)
-          return placement ? [{ placement, owners }] : []
-        })
         applyLayer.current = () => {
-          const alpha = current.current[id].opacity / 100
-          for (const original of materials) {
-            const { material } = original
-            material.opacity = original.opacity * alpha
-            material.depthWrite = alpha === 1 && original.depthWrite
-            const transparent = alpha < 1 || original.transparent
-            if (material.transparent !== transparent) {
-              material.transparent = transparent
-              material.needsUpdate = true
+          for (const [id, root] of roots) {
+            const state = current.current[id]
+            const alpha = state.opacity / 100
+            root.visible = isDisplayed(state)
+            for (const original of materials.get(id) ?? []) {
+              const { material } = original
+              material.opacity = original.opacity * alpha
+              material.depthWrite = alpha === 1 && original.depthWrite
+              const transparent = alpha < 1 || original.transparent
+              if (material.transparent !== transparent) {
+                material.transparent = transparent
+                material.needsUpdate = true
+              }
             }
           }
-          for (const { placement, owners } of shared) {
+          for (const { id, placement, owners } of shared) {
             // One visible copy, using the highest active opacity. Ties follow the verified owner order.
             const winner = owners.reduce<LayerId | undefined>((best, owner) => {
               const candidate = current.current[owner]
@@ -122,47 +253,73 @@ function LayerAsset({ id, layerStates, onLoad, onBounds }: {
             }, undefined)
             placement.visible = winner === id
           }
-          if (import.meta.env.DEV && shared.length) {
-            gl.domElement.setAttribute(`data-${id}-shared`, String(shared.filter(({ placement }) => placement.visible).length))
+          if (import.meta.env.DEV) {
+            for (const id of resource.layerIds) {
+              const idShared = shared.filter(item => item.id === id)
+              if (idShared.length) {
+                gl.domElement.setAttribute(`data-${id}-shared`, String(idShared.filter(({ placement }) => placement.visible).length))
+              }
+            }
           }
           invalidate()
         }
-        group.add(owned)
+        for (const id of resource.layerIds) {
+          if (import.meta.env.DEV) {
+            let triangles = 0
+            const root = roots.get(id)
+            root?.traverse(object => {
+              if (object instanceof Mesh) {
+                triangles += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3
+              }
+            })
+            gl.domElement.setAttribute(`data-${id}-triangles`, String(triangles))
+            const placements = resource.membershipUrl ? root?.children.length : root?.children[0]?.children.length
+            gl.domElement.setAttribute(`data-${id}-placements`, String(placements ?? 0))
+          }
+        }
+        owner.current.status = 'ready'
         applyLayer.current()
-        onBounds(id, box)
-        if (import.meta.env.DEV) {
-          let triangles = 0
-          owned.traverse(object => {
-            if (object instanceof Mesh) {
-              triangles += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3
-            }
-          })
-          gl.domElement.setAttribute(`data-${id}-triangles`, String(triangles))
+        for (const id of resource.layerIds) {
+          const state = current.current[id]
+          if (state.status === 'loading') onLoad(id, state.attempt, 'ready')
         }
-        onLoad(id, attempt, 'ready')
       } catch {
-        if (owned) {
-          disposeModel(owned)
-          owned = undefined
-          onBounds(id, null)
+        if (owner.current.models.length) {
+          disposeModels(owner.current.models)
+          owner.current.models = []
+          owner.current.roots.clear()
         }
-        if (!controller.signal.aborted) onLoad(id, attempt, 'error')
+        for (const id of resource.layerIds) onBounds(id, null)
+        if (!controller.signal.aborted) {
+          owner.current.status = 'error'
+          for (const id of resource.layerIds) {
+            const state = current.current[id]
+            if (state.status === 'loading') onLoad(id, state.attempt, 'error')
+          }
+        }
       }
     }
     void load()
-    return () => {
-      controller.abort()
-      applyLayer.current = null
-      gl.domElement.removeAttribute(`data-${id}-triangles`)
-      gl.domElement.removeAttribute(`data-${id}-shared`)
-      if (owned) {
-        disposeModel(owned)
-        onBounds(id, null)
-      }
-    }
-  }, [attempt, gl, id, invalidate, onBounds, onLoad])
+  }, [gl, invalidate, layerStates, onBounds, onLoad, requestKey, resource])
 
-  return <group ref={host} visible={state.status === 'ready' && visible && opacity > 0} />
+  useEffect(() => () => {
+    owner.current.controller?.abort()
+    owner.current.status = 'idle'
+    applyLayer.current = null
+    for (const id of resource.layerIds) {
+      gl.domElement.removeAttribute(`data-${id}-triangles`)
+      gl.domElement.removeAttribute(`data-${id}-placements`)
+      gl.domElement.removeAttribute(`data-${id}-shared`)
+      onBounds(id, null)
+    }
+    if (owner.current.models.length) {
+      disposeModels(owner.current.models)
+      owner.current.models = []
+      owner.current.roots.clear()
+    }
+  }, [gl, onBounds, resource])
+
+  return <group ref={host} />
 }
 
 type SceneProps = {
@@ -205,6 +362,7 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
       if (import.meta.env.DEV) {
         canvas.dataset.camera = camera.position.toArray().join(',')
         canvas.dataset.target = controls.target.toArray().join(',')
+        canvas.dataset.orientation = camera.quaternion.toArray().join(',')
       }
       invalidate()
     }
@@ -215,16 +373,22 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
     }
     const manual = () => { pristine = false; stop() }
     const lost = (event: Event) => { event.preventDefault(); onContextLost() }
-    const apply = (position: Vector3, target: Vector3) => {
+    const apply = (position: Vector3, target: Vector3, orientation?: [number, number, number, number]) => {
       camera.position.copy(position)
       controls.target.copy(target)
       controls.update()
+      if (orientation) camera.quaternion.fromArray(orientation)
       changed()
     }
-    const transition = (position: Vector3, target: Vector3, animate: boolean) => {
+    const transition = (
+      position: Vector3,
+      target: Vector3,
+      animate: boolean,
+      orientation?: [number, number, number, number],
+    ) => {
       stop()
       if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        apply(position, target)
+        apply(position, target, orientation)
         return
       }
       const origin = controls.target.clone()
@@ -235,7 +399,7 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
       if (import.meta.env.DEV) canvas.dataset.transitioning = 'true'
       const step = (now: number) => {
         const progress = Math.min(1, (now - start) / 360)
-        if (progress === 1) { stop(); apply(position, target); return }
+        if (progress === 1) { stop(); apply(position, target, orientation); return }
         const eased = progress * progress * (3 - 2 * progress)
         const center = origin.clone().lerp(target, eased)
         const radius = from.radius + (to.radius - from.radius) * eased
@@ -277,15 +441,29 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
     window.addEventListener('resize', resizeDefault)
 
     navigation.current = {
-      capture: () => ({ position: camera.position.toArray(), target: controls.target.toArray() }),
+      capture: () => ({
+        position: camera.position.toArray(),
+        target: controls.target.toArray(),
+        orientation: [camera.quaternion.x, camera.quaternion.y, camera.quaternion.z, camera.quaternion.w],
+      }),
       restore: pose => {
         pristine = false
-        transition(new Vector3(...pose.position), new Vector3(...pose.target), true)
+        transition(new Vector3(...pose.position), new Vector3(...pose.target), true, pose.orientation)
       },
       focus: (id, front) => {
         pristine = false
         const direction = front ? new Vector3(...directions.front) : camera.position.clone().sub(controls.target)
         frame(layerBounds.current.get(id), direction, true)
+      },
+      focusLayers: ids => {
+        const bounds = new Box3()
+        for (const id of ids) {
+          const layer = layerBounds.current.get(id)
+          if (layer) bounds.union(layer)
+        }
+        if (bounds.isEmpty()) return
+        pristine = false
+        frame(bounds, camera.position.clone().sub(controls.target), true)
       },
       move: action => {
         if (!fitBounds.current) return
@@ -330,8 +508,9 @@ export function AtlasScene({ navigation, layerStates, onLoad, onContextLost }: S
       <hemisphereLight args={['#fcfdff', '#8f929d', 2.1]} />
       <directionalLight position={[2, 4, 3]} intensity={2.35} color="#fff5e5" />
       <directionalLight position={[-3, 1, -2]} intensity={1.25} color="#d8e8ff" />
-      {layers.map(({ id, revision }) => layerStates[id].status !== 'idle' && (
-        <LayerAsset key={revision} id={id} layerStates={layerStates} onLoad={onLoad} onBounds={onBounds} />
+      {assetResources.map(resource => resource.layerIds.some(id => layerStates[id].status !== 'idle') && (
+        <LayerAsset key={resource.revision} resource={resource} layerStates={layerStates}
+          onLoad={onLoad} onBounds={onBounds} />
       ))}
     </>
   )

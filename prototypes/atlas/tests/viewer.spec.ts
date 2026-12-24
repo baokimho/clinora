@@ -9,18 +9,31 @@ const insertions = '/atlas-assets/muscular-insertions.glb'
 const respiratory = '/atlas-assets/respiratory-system.glb'
 const digestive = '/atlas-assets/digestive-system.glb'
 const urinary = '/atlas-assets/urinary-system.glb'
+const heart = '/atlas-assets/heart.glb'
+const vascular = '/atlas-assets/vascular-network.glb'
+const cardiovascularGroups = '/atlas-assets/cardiovascular-groups.json'
 const allowedAssets = [muscle, skeleton]
 const canvas = (page: Page) => page.locator('canvas')
 const status = (page: Page) => page.locator('.stage-top').getByRole('status')
 const layerSwitch = (page: Page, name: string) => page.getByRole('switch', { name, exact: true })
-const layerNames = ['Muscular System', 'Skeletal System', 'Muscular Insertions', 'Respiratory System', 'Digestive System', 'Urinary System']
+const cardioParent = (page: Page) => page.getByRole('checkbox', { name: 'Cardiovascular System' })
+const openCardio = (page: Page) => page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+const layerNames = [
+  'Muscular System', 'Skeletal System', 'Muscular Insertions', 'Respiratory System', 'Digestive System', 'Urinary System',
+]
+const switchNames = [...layerNames, 'Heart', 'Arteries', 'Veins']
 const button = (page: Page, name: string) => {
   const layer = name.replace(/^(Show|Hide) /, '')
-  return layer !== name && layerNames.includes(layer) ? layerSwitch(page, layer) : page.getByRole('button', { name, exact: true })
+  return layer !== name && switchNames.includes(layer) ? layerSwitch(page, layer) : page.getByRole('button', { name, exact: true })
 }
 const sheet = (page: Page) => page.getByRole('button', { name: /^Layers/ })
-const state = async (page: Page, key: 'camera' | 'target') =>
+const state = async (page: Page, key: 'camera' | 'target' | 'orientation') =>
   (await canvas(page).getAttribute('data-' + key))!.split(',').map(Number)
+const cameraPose = async (page: Page) => ({
+  camera: await state(page, 'camera'),
+  target: await state(page, 'target'),
+  orientation: await state(page, 'orientation'),
+})
 const distance = async (page: Page) => {
   const eye = await state(page, 'camera')
   const target = await state(page, 'target')
@@ -168,6 +181,21 @@ test('desktop render, request isolation and controls', async ({ page, request })
   for (const name of ['body-surface', 'cardiovascular-system', 'nervous-system', 'visceral-systems', 'unknown']) {
     expect((await request.get(`/atlas-assets/${name}.glb`)).status()).toBe(404)
   }
+  for (const name of ['arteries', 'veins']) {
+    expect((await request.get(`/atlas-assets/${name}.glb`)).status()).toBe(404)
+  }
+  for (const asset of [heart, vascular]) {
+    expect((await request.head(asset)).headers()['content-type']).toBe('model/gltf-binary')
+  }
+  const groups = await request.get(cardiovascularGroups)
+  expect(groups.status()).toBe(200)
+  const groupMetadata = await groups.json()
+  expect(Object.keys(groupMetadata).sort()).toEqual(['asset_sha256', 'groups'])
+  expect(Object.keys(groupMetadata.groups).sort()).toEqual(['arteries', 'veins'])
+  expect(groupMetadata.groups.arteries).toHaveLength(283)
+  expect(groupMetadata.groups.veins).toHaveLength(131)
+  expect(JSON.stringify(groupMetadata)).not.toContain('source_objects')
+  expect(JSON.stringify(groupMetadata)).not.toContain('source_collection_paths')
   for (const asset of [insertions, respiratory, digestive, urinary]) {
     expect((await request.head(asset)).headers()['content-type']).toBe('model/gltf-binary')
   }
@@ -931,4 +959,606 @@ test('cursor zoom moves the orbit target and motion can be interrupted', async (
   await button(page, 'Front view').click()
   await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
   await expectFramed(page)
+})
+
+test('Cardiovascular children stay lazy and share one mapped vascular asset', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  const parent = page.getByRole('checkbox', { name: 'Cardiovascular System' })
+  await expect(parent).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('button', { name: 'Expand Cardiovascular System' })).toHaveAttribute('aria-expanded', 'false')
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+  await page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+  for (const name of ['Heart', 'Arteries', 'Veins']) await expect(layerSwitch(page, name)).not.toBeChecked()
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+
+  await button(page, 'Hide Muscular System').click()
+  await button(page, 'Hide Skeletal System').click()
+  await layerSwitch(page, 'Arteries').click()
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283', { timeout: 60_000 })
+  await expect(status(page)).toHaveText('1 layer visible')
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [vascular]: 1, [cardiovascularGroups]: 1,
+  })
+  await shot(page, 'cardiovascular-arteries-only')
+
+  await slider(page, 'Arteries').fill('30')
+  await layerSwitch(page, 'Veins').click()
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+  await expect(status(page)).toHaveText('2 layers visible')
+  await shot(page, 'cardiovascular-arteries-veins')
+  await layerSwitch(page, 'Arteries').click()
+  await expect(layerSwitch(page, 'Arteries')).not.toBeChecked()
+  await expect(layerSwitch(page, 'Veins')).toBeChecked()
+  await expect(status(page)).toHaveText('1 layer visible')
+  await shot(page, 'cardiovascular-veins-only')
+  await layerSwitch(page, 'Arteries').click()
+  expect(requests[vascular]).toBe(1)
+  expect(requests[cardiovascularGroups]).toBe(1)
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283')
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+
+  await button(page, 'Focus Arteries').click()
+  const arterialBounds = await canvas(page).getAttribute('data-frame-bounds')
+  await button(page, 'Focus Veins').click()
+  const venousBounds = await canvas(page).getAttribute('data-frame-bounds')
+  expect(arterialBounds).toBeTruthy()
+  expect(venousBounds).toBeTruthy()
+  expect(venousBounds).not.toEqual(arterialBounds)
+  await button(page, 'Isolate Veins').click()
+  await expect(page.getByText('Viewing Veins', { exact: true })).toBeVisible()
+  await expect(page.getByRole('switch', { checked: true })).toHaveCount(1)
+  await button(page, 'Restore view').click()
+  await expect(layerSwitch(page, 'Arteries')).toBeChecked()
+  await expect(layerSwitch(page, 'Veins')).toBeChecked()
+  await expect(slider(page, 'Arteries')).toHaveValue('30')
+  expect(requests[vascular]).toBe(1)
+})
+
+test('Cardiovascular parent reports mixed state and restores child settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  const parent = page.getByRole('checkbox', { name: 'Cardiovascular System' })
+  await page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+
+  await parent.click()
+  await expect(parent).toHaveAttribute('aria-checked', 'true')
+  for (const name of ['Heart', 'Arteries', 'Veins']) {
+    await expect(layerSwitch(page, name)).toBeChecked()
+    await expect(slider(page, name)).toHaveValue('100')
+  }
+  await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19', { timeout: 60_000 })
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283')
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [heart]: 1, [vascular]: 1, [cardiovascularGroups]: 1,
+  })
+
+  await slider(page, 'Arteries').fill('31')
+  await slider(page, 'Veins').fill('56')
+  await layerSwitch(page, 'Heart').click()
+  await expect(parent).toHaveAttribute('aria-checked', 'mixed')
+  await shot(page, 'cardiovascular-parent-mixed')
+  await parent.click()
+  await expect(parent).toHaveAttribute('aria-checked', 'true')
+  await expect(slider(page, 'Arteries')).toHaveValue('31')
+  await expect(slider(page, 'Veins')).toHaveValue('56')
+
+  await parent.click()
+  await expect(parent).toHaveAttribute('aria-checked', 'false')
+  for (const name of ['Heart', 'Arteries', 'Veins']) await expect(layerSwitch(page, name)).not.toBeChecked()
+  await expect(slider(page, 'Arteries')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Collapse Cardiovascular System' })).toHaveAttribute('aria-expanded', 'true')
+  await parent.click()
+  await expect(parent).toHaveAttribute('aria-checked', 'true')
+  for (const name of ['Heart', 'Arteries', 'Veins']) await expect(layerSwitch(page, name)).toBeChecked()
+  await expect(slider(page, 'Arteries')).toHaveValue('31')
+  await expect(slider(page, 'Veins')).toHaveValue('56')
+  expect(requests[heart]).toBe(1)
+  expect(requests[vascular]).toBe(1)
+  expect(requests[cardiovascularGroups]).toBe(1)
+})
+
+test('Cardiovascular isolate requests share loading and honor the latest group', async ({ page }) => {
+  const requests = assetCounts(page)
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**' + vascular, async route => { await gate; await route.continue() })
+  try {
+    await page.goto('/')
+    await ready(page)
+    await page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+    await button(page, 'Isolate Arteries').click()
+    await expect(page.getByText('Loading Arteries to isolate', { exact: true })).toBeVisible()
+    await button(page, 'Isolate Veins').click()
+    await expect(page.getByText('Loading Veins to isolate', { exact: true })).toBeVisible()
+    expect(requests[vascular]).toBe(1)
+    release()
+    await expect(page.getByText('Viewing Veins', { exact: true })).toBeVisible()
+    await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131', { timeout: 60_000 })
+    await expect(layerSwitch(page, 'Veins')).toBeChecked()
+    await expect(layerSwitch(page, 'Arteries')).not.toBeChecked()
+    await button(page, 'Restore view').click()
+    await expect(status(page)).toHaveText('2 layers visible')
+    await expect(layerSwitch(page, 'Veins')).not.toBeChecked()
+    expect(requests).toEqual({
+      [muscle]: 1, [skeleton]: 1, [vascular]: 1, [cardiovascularGroups]: 1,
+    })
+  } finally {
+    release()
+  }
+})
+
+test('Cardiovascular failed shared load retries without duplicate decoded assets', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.route('**' + vascular, route =>
+    requests[vascular] === 1 ? route.fulfill({ status: 503 }) : route.continue())
+  await page.goto('/')
+  await ready(page)
+  await page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+  await layerSwitch(page, 'Arteries').click()
+  await expect(page.getByRole('alert')).toContainText('Arteries couldn’t load.')
+  await layerSwitch(page, 'Veins').click()
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131', { timeout: 60_000 })
+  await button(page, 'Retry Arteries').click()
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283')
+  await expect(layerSwitch(page, 'Arteries')).toBeChecked()
+  await expect(layerSwitch(page, 'Veins')).toBeChecked()
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [vascular]: 2, [cardiovascularGroups]: 2,
+  })
+})
+
+test('Cardiovascular hierarchy fits desktop, tablet and phone viewports', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  await shot(page, 'cardiovascular-parent-desktop')
+  await page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+  await shot(page, 'cardiovascular-expanded-desktop')
+
+  for (const [width, height] of [[768, 1024], [430, 932], [390, 844], [360, 800]]) {
+    await page.setViewportSize({ width, height })
+    if (await sheet(page).getAttribute('aria-expanded') === 'false') await sheet(page).click()
+    await expect(sheet(page)).toHaveAttribute('aria-expanded', 'true')
+    await layerSwitch(page, 'Heart').scrollIntoViewIfNeeded()
+    await expect(layerSwitch(page, 'Heart')).toBeInViewport()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await shot(page, `cardiovascular-expanded-${width}x${height}`)
+  }
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+})
+
+test('Cardiovascular unmount aborts pending shared resource work', async ({ page }) => {
+  const requests = assetCounts(page)
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**' + vascular, async route => {
+    await gate
+    try { await route.continue() } catch { /* The canvas teardown intentionally aborts this request. */ }
+  })
+  try {
+    await page.goto('/')
+    await ready(page)
+    await page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+    await layerSwitch(page, 'Arteries').click()
+    await expect(page.getByText('Loading Arteries', { exact: true })).toBeVisible()
+    await canvas(page).evaluate(element =>
+      element.dispatchEvent(new Event('webglcontextlost', { cancelable: true })))
+    await expect(page.getByRole('alert')).toContainText('3D view unavailable')
+    release()
+    await expect(canvas(page)).toHaveCount(0)
+    expect(requests[vascular]).toBe(1)
+  } finally {
+    release()
+  }
+})
+
+test('Cardiovascular Focus frames the visible child bounds without changing configuration', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  const focus = button(page, 'Focus Cardiovascular System')
+  await expect(focus).toBeDisabled()
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+
+  await cardioParent(page).click()
+  await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19', { timeout: 60_000 })
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283')
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+  const childBounds: number[][] = []
+  for (const name of ['Heart', 'Arteries', 'Veins']) {
+    await button(page, `Focus ${name}`).click()
+    childBounds.push((await canvas(page).getAttribute('data-frame-bounds'))!.split(',').map(Number))
+  }
+  const expected = [
+    Math.min(...childBounds.map(bounds => bounds[0])),
+    Math.min(...childBounds.map(bounds => bounds[1])),
+    Math.min(...childBounds.map(bounds => bounds[2])),
+    Math.max(...childBounds.map(bounds => bounds[3])),
+    Math.max(...childBounds.map(bounds => bounds[4])),
+    Math.max(...childBounds.map(bounds => bounds[5])),
+  ]
+  const before = await cameraPose(page)
+  await expect(focus).toBeEnabled()
+  await focus.click()
+  expect((await canvas(page).getAttribute('data-frame-bounds'))!.split(',').map(Number)).toEqual(expected)
+  const after = await cameraPose(page)
+  after.orientation.forEach((value, index) => expect(value).toBeCloseTo(before.orientation[index], 7))
+  for (const name of ['Heart', 'Arteries', 'Veins']) {
+    await expect(layerSwitch(page, name)).toBeChecked()
+    await expect(slider(page, name)).toHaveValue('100')
+  }
+  await expectFramed(page)
+  await shot(page, 'cardiovascular-parent-focused')
+})
+
+test('Cardiovascular parent isolation from Off loads atomically and restores the full exploration pose', async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const requests = assetCounts(page)
+  await page.route('**' + heart, async route => { await gate; await route.continue() })
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.goto('/')
+    await ready(page)
+    await openCardio(page)
+    const pose = await cameraPose(page)
+    await button(page, 'Isolate Cardiovascular System').click()
+    await expect(page.getByText('Loading Cardiovascular System to isolate', { exact: true })).toBeVisible()
+    await expect(layerSwitch(page, 'Muscular System')).toBeChecked()
+    await expect(layerSwitch(page, 'Skeletal System')).toBeChecked()
+    for (const name of ['Heart', 'Arteries', 'Veins']) await expect(layerSwitch(page, name)).not.toBeChecked()
+    await expect(canvas(page)).toHaveAttribute('data-muscular-system-triangles', '3830537')
+    release()
+    await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+    await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'true')
+    for (const name of ['Muscular System', 'Skeletal System']) await expect(layerSwitch(page, name)).not.toBeChecked()
+    for (const name of ['Heart', 'Arteries', 'Veins']) {
+      await expect(layerSwitch(page, name)).toBeChecked()
+      await expect(slider(page, name)).toHaveValue('100')
+    }
+    await expectFramed(page)
+    await shot(page, 'cardiovascular-parent-isolated')
+    await button(page, 'Restore view').click()
+    await expect(status(page)).toHaveText('2 layers visible')
+    const restored = await cameraPose(page)
+    for (const key of ['camera', 'target', 'orientation'] as const) {
+      restored[key].forEach((value, index) => expect(value).toBeCloseTo(pose[key][index], 7))
+    }
+    for (const name of ['Muscular System', 'Skeletal System']) await expect(layerSwitch(page, name)).toBeChecked()
+    for (const name of ['Heart', 'Arteries', 'Veins']) {
+      await expect(layerSwitch(page, name)).not.toBeChecked()
+      await expect(slider(page, name)).toHaveCount(0)
+    }
+    await expect(button(page, 'Isolate Cardiovascular System')).toBeFocused()
+    expect(requests).toEqual({
+      [muscle]: 1, [skeleton]: 1, [heart]: 1, [vascular]: 1, [cardiovascularGroups]: 1,
+    })
+  } finally {
+    release()
+  }
+})
+
+test('Cardiovascular parent isolate stays atomic on failure and retries only the failed resource', async ({ page }) => {
+  const requests = assetCounts(page)
+  const apiRequests: string[] = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/') || /openai\.com$/i.test(url.hostname)) apiRequests.push(url.href)
+  })
+  await page.route('**' + heart, route =>
+    requests[heart] === 1 ? route.fulfill({ status: 503 }) : route.continue())
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await button(page, 'Isolate Cardiovascular System').click()
+  await expect(page.getByText('Could not isolate Cardiovascular System', { exact: true })).toBeVisible()
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283')
+  await expect(layerSwitch(page, 'Muscular System')).toBeChecked()
+  await expect(layerSwitch(page, 'Skeletal System')).toBeChecked()
+  for (const name of ['Heart', 'Arteries', 'Veins']) await expect(layerSwitch(page, name)).not.toBeChecked()
+  await expect(page.getByText('No layer could be displayed')).toHaveCount(0)
+  await shot(page, 'cardiovascular-isolation-load-failure')
+  await button(page, 'Retry Cardiovascular System').click()
+  await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+  await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19')
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+  await shot(page, 'cardiovascular-isolation-retry')
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [heart]: 2, [vascular]: 1, [cardiovascularGroups]: 1,
+  })
+  expect(apiRequests).toEqual([])
+})
+
+test('Cancelling parent Cardiovascular isolation keeps the scene and reuses completed resources', async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const requests = assetCounts(page)
+  await page.route('**' + heart, async route => { await gate; await route.continue() })
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.goto('/')
+    await ready(page)
+    await openCardio(page)
+    const pose = await cameraPose(page)
+    await button(page, 'Isolate Cardiovascular System').click()
+    await expect(page.getByText('Loading Cardiovascular System to isolate', { exact: true })).toBeVisible()
+    await button(page, 'Cancel isolation').click()
+    await expect(status(page)).toContainText('Loading')
+    await expect(canvas(page)).toHaveAttribute('data-muscular-system-triangles', '3830537')
+    for (const name of ['Heart', 'Arteries', 'Veins']) await expect(layerSwitch(page, name)).not.toBeChecked()
+    release()
+    await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19')
+    await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+    const afterCancel = await cameraPose(page)
+    for (const key of ['camera', 'target', 'orientation'] as const) {
+      afterCancel[key].forEach((value, index) => expect(value).toBeCloseTo(pose[key][index], 7))
+    }
+    await button(page, 'Isolate Cardiovascular System').click()
+    await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+    await button(page, 'Restore view').click()
+    expect(requests).toEqual({
+      [muscle]: 1, [skeleton]: 1, [heart]: 1, [vascular]: 1, [cardiovascularGroups]: 1,
+    })
+  } finally {
+    release()
+  }
+})
+
+test('Mixed parent isolation can switch to a child and back before restoring the original configuration', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await cardioParent(page).click()
+  await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19', { timeout: 60_000 })
+  await slider(page, 'Heart').fill('45')
+  await slider(page, 'Arteries').fill('30')
+  await slider(page, 'Veins').fill('65')
+  await layerSwitch(page, 'Veins').click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  const pose = await cameraPose(page)
+  await shot(page, 'cardiovascular-parent-mixed')
+
+  await button(page, 'Isolate Cardiovascular System').click()
+  await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'true')
+  for (const name of ['Heart', 'Arteries', 'Veins']) await expect(slider(page, name)).toHaveValue('100')
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  await shot(page, 'heart-isolated')
+  await button(page, 'Isolate Cardiovascular System').click()
+  await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+  await shot(page, 'cardiovascular-parent-isolated-mixed')
+  await button(page, 'Restore view').click()
+
+  const restored = await cameraPose(page)
+  for (const key of ['camera', 'target', 'orientation'] as const) {
+    restored[key].forEach((value, index) => expect(value).toBeCloseTo(pose[key][index], 7))
+  }
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  await expect(slider(page, 'Heart')).toHaveValue('45')
+  await expect(slider(page, 'Arteries')).toHaveValue('30')
+  await expect(layerSwitch(page, 'Veins')).not.toBeChecked()
+  await layerSwitch(page, 'Veins').click()
+  await expect(slider(page, 'Veins')).toHaveValue('65')
+  expect(requests[heart]).toBe(1)
+  expect(requests[vascular]).toBe(1)
+  expect(requests[cardiovascularGroups]).toBe(1)
+})
+
+test('Mixed Cardiovascular Hide all restores the saved child configuration without stale overwrites', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await cardioParent(page).click()
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131', { timeout: 60_000 })
+  await slider(page, 'Heart').fill('100')
+  await slider(page, 'Arteries').fill('40')
+  await layerSwitch(page, 'Veins').click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  await shot(page, 'cardiovascular-hide-all-before')
+
+  await button(page, 'Hide all').click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'false')
+  await expect(button(page, 'Hide all')).toHaveCount(0)
+  await cardioParent(page).click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  await expect(layerSwitch(page, 'Heart')).toBeChecked()
+  await expect(slider(page, 'Heart')).toHaveValue('100')
+  await expect(layerSwitch(page, 'Arteries')).toBeChecked()
+  await expect(slider(page, 'Arteries')).toHaveValue('40')
+  await expect(layerSwitch(page, 'Veins')).not.toBeChecked()
+
+  await button(page, 'Hide all').click()
+  await layerSwitch(page, 'Veins').click()
+  await slider(page, 'Veins').fill('63')
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  await cardioParent(page).click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'true')
+  await expect(slider(page, 'Heart')).toHaveValue('100')
+  await expect(slider(page, 'Arteries')).toHaveValue('40')
+  await expect(slider(page, 'Veins')).toHaveValue('63')
+  expect(requests[heart]).toBe(1)
+  expect(requests[vascular]).toBe(1)
+})
+
+test('Mixed Hide all restores zero opacity, last positive opacity and never-requested child groups', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await layerSwitch(page, 'Heart').click()
+  await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19', { timeout: 60_000 })
+  await slider(page, 'Heart').fill('38')
+  await slider(page, 'Heart').fill('0')
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+  await button(page, 'Hide all').click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'false')
+  await cardioParent(page).click()
+  await expect(layerSwitch(page, 'Heart')).toBeChecked()
+  await expect(slider(page, 'Heart')).toHaveValue('0')
+  await expect(layerSwitch(page, 'Arteries')).not.toBeChecked()
+  await expect(layerSwitch(page, 'Veins')).not.toBeChecked()
+  await expect(slider(page, 'Arteries')).toHaveCount(0)
+  await layerSwitch(page, 'Heart').click()
+  await layerSwitch(page, 'Heart').click()
+  await expect(slider(page, 'Heart')).toHaveValue('38')
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1, [heart]: 1 })
+})
+
+test('Cardiovascular combinations render with existing layers without backend or AI requests', async ({ page }) => {
+  const requests = assetCounts(page)
+  const applicationCalls: string[] = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/') || /openai\.com$/i.test(url.hostname)) applicationCalls.push(url.href)
+  })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await layerSwitch(page, 'Muscular System').click()
+  await layerSwitch(page, 'Skeletal System').click()
+  await layerSwitch(page, 'Heart').click()
+  await expect(canvas(page)).toHaveAttribute('data-heart-placements', '19', { timeout: 60_000 })
+  await layerSwitch(page, 'Respiratory System').click()
+  await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772')
+  await shot(page, 'heart-and-respiratory')
+  await layerSwitch(page, 'Respiratory System').click()
+  await layerSwitch(page, 'Skeletal System').click()
+  await shot(page, 'heart-and-skeletal')
+  await cardioParent(page).click()
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131')
+  await expect(layerSwitch(page, 'Skeletal System')).toBeChecked()
+  await shot(page, 'cardiovascular-and-skeletal')
+  await slider(page, 'Arteries').fill('30')
+  await shot(page, 'arteries-30-veins-100')
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [heart]: 1, [respiratory]: 1,
+    [vascular]: 1, [cardiovascularGroups]: 1,
+  })
+  expect(applicationCalls).toEqual([])
+})
+
+test('Cardiovascular coverage copy is accessible while Off and collapsed', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  const parentCoverage = button(page, 'Coverage for Cardiovascular System')
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('button', { name: 'Expand Cardiovascular System' })).toHaveAttribute('aria-expanded', 'false')
+  await parentCoverage.press('Enter')
+  const parentCopy = page.locator('#cardiovascular-coverage')
+  await expect(parentCopy).toContainText('Limited coverage')
+  await expect(parentCopy).toContainText('This model shows the heart and selected blood vessels.')
+  await expect(parentCopy).toContainText('For learning only. Not clinically validated.')
+  expect(await parentCopy.innerText()).not.toMatch(/placement|source revision|production approval|unresolved geometry/i)
+  await shot(page, 'cardiovascular-coverage')
+  await page.keyboard.press('Escape')
+  await expect(parentCoverage).toBeFocused()
+  await expect(parentCoverage).toHaveAttribute('aria-expanded', 'false')
+
+  await openCardio(page)
+  for (const name of ['Heart', 'Arteries', 'Veins']) {
+    const disclosure = button(page, `Coverage for ${name}`)
+    await disclosure.press('Enter')
+    const copy = page.locator(`#${name.toLowerCase()}-coverage`)
+    await expect(copy).toContainText('Coverage information')
+    expect(await copy.innerText()).not.toMatch(/placement|source revision|production approval|unresolved geometry/i)
+    await page.keyboard.press('Escape')
+    await expect(disclosure).toBeFocused()
+  }
+})
+
+test('Cardiovascular isolation and parent controls remain usable on phones', async ({ browser }) => {
+  const page = await browser.newPage({
+    reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+  })
+  try {
+    await page.goto(url)
+    await ready(page)
+    await sheet(page).tap()
+    await openCardio(page)
+    await button(page, 'Isolate Heart').scrollIntoViewIfNeeded()
+    await button(page, 'Isolate Heart').tap()
+    await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+    await shot(page, 'mobile-heart-isolated')
+    await button(page, 'Restore view').tap()
+    await button(page, 'Isolate Cardiovascular System').tap()
+    await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+    await shot(page, 'mobile-cardiovascular-isolated')
+  } finally {
+    await page.close()
+  }
+})
+
+test('Cardiovascular parent controls fit target desktop, tablet, phone and landscape sizes', async ({ page }) => {
+  const sizes = [
+    [1920, 1080], [1366, 768], [1040, 850], [768, 1024],
+    [390, 844], [360, 800], [844, 390],
+  ] as const
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await cardioParent(page).click()
+  await expect(canvas(page)).toHaveAttribute('data-veins-placements', '131', { timeout: 60_000 })
+  await layerSwitch(page, 'Heart').click()
+  await expect(cardioParent(page)).toHaveAttribute('aria-checked', 'mixed')
+
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    if (width <= 799 || height <= 470) {
+      if (await sheet(page).getAttribute('aria-expanded') === 'false') await sheet(page).click()
+    }
+    await button(page, 'Focus Cardiovascular System').scrollIntoViewIfNeeded()
+    const controls = [
+      cardioParent(page),
+      button(page, 'Coverage for Cardiovascular System'),
+      button(page, 'Collapse Cardiovascular System'),
+      button(page, 'Focus Cardiovascular System'),
+      button(page, 'Isolate Cardiovascular System'),
+      button(page, 'Hide all'),
+    ]
+    const boxes = []
+    for (const control of controls) {
+      await expect(control).toBeVisible()
+      const box = await control.boundingBox()
+      expect(box).toBeTruthy()
+      boxes.push(box!)
+    }
+    for (let left = 0; left < boxes.length; left++) {
+      for (let right = left + 1; right < boxes.length; right++) {
+        const a = boxes[left]
+        const b = boxes[right]
+        expect(a.x + a.width <= b.x || b.x + b.width <= a.x ||
+          a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true)
+      }
+    }
+    for (const control of controls.slice(1)) {
+      const box = (await control.boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
+    await cardioParent(page).focus()
+    await page.keyboard.press('Tab')
+    await expect(button(page, 'Coverage for Cardiovascular System')).toBeFocused()
+    if (width === 360) await shot(page, 'cardiovascular-parent-actions-360x800')
+  }
 })

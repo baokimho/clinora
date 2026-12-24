@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
 import '@fontsource-variable/dm-sans'
 import { AtlasScene, type CameraAction, type CameraNavigation, type CameraPose, type View } from './scene'
-import { initialLayers, isDisplayed, layers, type LayerId, type LayerState, type LayerStates, type LoadState } from './layers'
+import {
+  allLayers, cardiovascularLayers, initialLayers, isDisplayed, layers,
+  type CardiovascularLayerId, type LayerId, type LayerState, type LayerStates, type LoadState,
+} from './layers'
 import './style.css'
 
 const icons = {
@@ -43,27 +46,73 @@ const panControls: [CameraAction, keyof typeof icons, string][] = [
 const wideWorkspace = '(min-width: 800px) and (min-height: 471px)'
 
 type Sheet = 'closed' | 'half' | 'full'
-type Isolation = { requested: LayerId; active?: LayerId; opacity: number; previous?: CameraPose }
-const coverage: Partial<Record<LayerId, { included: string; unavailable: string }>> = {
+type IsolationTarget = LayerId | 'cardiovascular-system'
+type Isolation = {
+  requested: IsolationTarget
+  active?: IsolationTarget
+  opacity: Partial<Record<LayerId, number>>
+  previous?: CameraPose
+}
+type CardiovascularState = Pick<LayerState, 'visible' | 'opacity' | 'lastOpacity'>
+type CoverageId = LayerId | 'cardiovascular-system'
+type Coverage = { title: string; description?: string; included?: string; unavailable?: string }
+const coverage: Partial<Record<CoverageId, Coverage>> = {
   'respiratory-system': {
+    title: 'Coverage information',
     included: 'Epiglottis, trachea, main bronchi, bronchial trees and both lungs.',
     unavailable: 'Nasal passages, pharynx and a complete larynx.',
   },
   'digestive-system': {
+    title: 'Coverage information',
     included: 'Selected mouth structures, oesophagus, stomach, liver, gallbladder, pancreas and intestines.',
     unavailable: 'A distinct rectum and some connections between structures.',
   },
   'urinary-system': {
+    title: 'Coverage information',
     included: 'Both kidneys, both ureters and the urinary bladder.',
     unavailable: 'Urethra.',
   },
+  'cardiovascular-system': {
+    title: 'Limited coverage',
+    description: 'This model shows the heart and selected blood vessels. Some vessels and branches are missing or incomplete. For learning only. Not clinically validated.',
+  },
+  heart: {
+    title: 'Coverage information',
+    included: 'The heart and some blood vessels on its surface.',
+    unavailable: 'Some parts of the heart and its blood vessels may be missing.',
+  },
+  arteries: {
+    title: 'Coverage information',
+    included: 'Selected arteries throughout the body.',
+    unavailable: 'Some arteries and branches are missing or incomplete.',
+  },
+  veins: {
+    title: 'Coverage information',
+    included: 'Selected veins throughout the body.',
+    unavailable: 'Some veins and branches are missing or incomplete.',
+  },
+}
+const cardiovascularIds: CardiovascularLayerId[] = cardiovascularLayers.map(({ id }) => id)
+
+function isCardiovascularLayer(id: LayerId): id is CardiovascularLayerId {
+  return cardiovascularLayers.some(layer => layer.id === id)
+}
+
+function isolationLayers(target: IsolationTarget): LayerId[] {
+  return target === 'cardiovascular-system' ? cardiovascularIds : [target]
+}
+
+function isolationLabel(target: IsolationTarget) {
+  return target === 'cardiovascular-system' ? 'Cardiovascular System'
+    : allLayers.find(layer => layer.id === target)?.label ?? target
 }
 
 function Atlas() {
   const [panelOpen, setPanelOpen] = useState(true)
   const [sheet, setSheet] = useState<Sheet>('closed')
   const [clean, setClean] = useState(false)
-  const [coverageOpen, setCoverageOpen] = useState<LayerId | null>(null)
+  const [coverageOpen, setCoverageOpen] = useState<CoverageId | null>(null)
+  const [cardiovascularExpanded, setCardiovascularExpanded] = useState(false)
   const [isolation, setIsolation] = useState<Isolation | null>(null)
   const [layerStates, setLayerStates] = useState(initialLayers)
   const [rendererAttempt, setRendererAttempt] = useState(0)
@@ -74,7 +123,8 @@ function Atlas() {
   const panelToggle = useRef<HTMLButtonElement>(null)
   const sheetToggle = useRef<HTMLButtonElement>(null)
   const cleanToggle = useRef<HTMLButtonElement>(null)
-  const isolateTrigger = useRef<LayerId | null>(null)
+  const isolateTrigger = useRef<IsolationTarget | null>(null)
+  const cardiovascularMemory = useRef<Record<CardiovascularLayerId, CardiovascularState> | null>(null)
   const restoreFocus = useRef(false)
   const drag = useRef<{ y: number; moved: boolean } | null>(null)
   const loseContext = useCallback(() => setContextLost(true), [])
@@ -90,20 +140,35 @@ function Atlas() {
 
   const requested = isolation?.requested
   const active = isolation?.active
-  const isolated = active && layerStates[active].status === 'ready' ? active : undefined
-  const presentation = isolated ? Object.fromEntries(layers.map(({ id }) => [
-    id, { ...layerStates[id], visible: id === isolated, opacity: id === isolated ? isolation?.opacity ?? 100 : layerStates[id].opacity },
-  ])) as LayerStates : layerStates
+  const requestedLayers = requested ? isolationLayers(requested) : []
+  const requestedReady = requestedLayers.length > 0 && requestedLayers.every(id => layerStates[id].status === 'ready')
+  const isolated = active && isolationLayers(active).every(id => layerStates[id].status === 'ready') ? active : undefined
+  const isolatedLayers = isolated ? isolationLayers(isolated) : []
+  const presentation = isolated ? Object.fromEntries(allLayers.map(({ id }) => {
+    const visible = isolatedLayers.includes(id)
+    return [id, {
+      ...layerStates[id],
+      visible,
+      opacity: visible ? isolation?.opacity[id] ?? 100 : layerStates[id].opacity,
+    }]
+  })) as LayerStates : layerStates
   useLayoutEffect(() => {
-    if (contextLost || !requested || active === requested || layerStates[requested].status !== 'ready') return
-    navigation.current?.focus(requested)
-    setIsolation(previous => previous && { ...previous, active: requested, opacity: 100 })
-  }, [active, contextLost, layerStates, requested])
+    if (contextLost || !requested || active === requested || !requestedReady) return
+    if (requested === 'cardiovascular-system') navigation.current?.focusLayers(requestedLayers)
+    else navigation.current?.focus(requested)
+    setIsolation(previous => previous && previous.requested === requested ? {
+      ...previous,
+      active: requested,
+      opacity: Object.fromEntries(requestedLayers.map(id => [id, 100])),
+    } : previous)
+  }, [active, contextLost, requested, requestedReady, requestedLayers, layerStates])
 
   useLayoutEffect(() => {
     if (!restoreFocus.current || !isolateTrigger.current) return
     restoreFocus.current = false
-    const trigger = document.getElementById(isolateTrigger.current + '-isolate')
+    const triggerId = isolateTrigger.current === 'cardiovascular-system'
+      ? 'cardiovascular-isolate' : isolateTrigger.current + '-isolate'
+    const trigger = document.getElementById(triggerId)
     if (trigger?.offsetParent) trigger.focus()
     else (matchMedia(wideWorkspace).matches ? panelToggle : sheetToggle).current?.focus()
   }, [isolation])
@@ -115,10 +180,24 @@ function Atlas() {
   const states = Object.values(layerStates)
   const ready = !contextLost && states.some(layer => layer.status === 'ready')
   const pending = states.some(layer => layer.status === 'loading')
-  const failed = layers.filter(({ id }) => (presentation[id].visible || requested === id) && layerStates[id].status === 'error').length
+  const failed = allLayers.filter(({ id }) =>
+    (presentation[id].visible || requestedLayers.includes(id)) && layerStates[id].status === 'error').length
   const displayed = Object.values(presentation).filter(isDisplayed).length
+  const cardiovascularVisibleCount = cardiovascularLayers.filter(({ id }) => presentation[id].visible).length
+  const cardiovascularState = cardiovascularVisibleCount === 0 ? 'off'
+    : cardiovascularVisibleCount === cardiovascularLayers.length ? 'on' : 'mixed'
+  const cardiovascularConfigurationVisible = cardiovascularLayers.some(({ id }) => layerStates[id].visible)
+  const cardiovascularFocusable = cardiovascularLayers.some(({ id }) => isDisplayed(presentation[id]))
+  const isolationFailed = Boolean(requested && requestedLayers.some(id => layerStates[id].status === 'error'))
+  const isolationStatus = !requested ? '' : isolated === requested ? `Viewing ${isolationLabel(requested)}`
+    : isolationFailed ? requested === 'cardiovascular-system'
+      ? `Could not isolate ${isolationLabel(requested)}` : 'Could not isolate system'
+      : `Loading ${isolationLabel(requested)} to isolate`
   const camera = (action: CameraAction) => {
-    if (action === 'reset' && isolated) navigation.current?.focus(isolated, true)
+    if (action === 'reset' && isolated === 'cardiovascular-system') navigation.current?.focusLayers(isolatedLayers)
+    else if (action === 'reset' && isolated && isolated !== 'cardiovascular-system') {
+      navigation.current?.focus(isolated, true)
+    }
     else navigation.current?.move(action)
   }
   const restore = (returnFocus = true) => {
@@ -130,31 +209,116 @@ function Atlas() {
     if (isolation && isolated && isolated !== requested) setIsolation({ ...isolation, requested: isolated })
     else restore()
   }
-  const isolate = (id: LayerId) => {
-    if (!isolation) isolateTrigger.current = id
+  const isolate = (target: IsolationTarget) => {
+    if (!isolation) isolateTrigger.current = target
     const previous = isolation?.previous ?? navigation.current?.capture()
-    setIsolation({ requested: id, active, opacity: isolation?.opacity ?? 100, previous })
-    updateLayer(id, layer => layer.status === 'idle' ? { ...layer, status: 'loading' } : layer)
+    const targetLayers = isolationLayers(target)
+    const opacity = { ...isolation?.opacity }
+    for (const id of targetLayers) opacity[id] = 100
+    setIsolation({ requested: target, active, opacity, previous })
+    setLayerStates(current => {
+      let next = current
+      for (const id of targetLayers) {
+        if (current[id].status !== 'idle') continue
+        if (next === current) next = { ...current }
+        next[id] = { ...current[id], status: 'loading' }
+      }
+      return next
+    })
   }
   const toggle = (id: LayerId, visible: boolean) => {
     if (isolation) restore(false)
+    if (isCardiovascularLayer(id)) cardiovascularMemory.current = null
     updateLayer(id, layer => ({
       ...layer, visible,
       opacity: visible && layer.opacity === 0 ? layer.lastOpacity : layer.opacity,
       status: visible && layer.status === 'idle' ? 'loading' : layer.status,
     }))
   }
+  const toggleCardiovascular = () => {
+    const visibleState = cardiovascularState
+    if (isolation) restore(false)
+    if (visibleState === 'on') {
+      cardiovascularMemory.current = cardiovascularConfigurationVisible
+        ? Object.fromEntries(cardiovascularLayers.map(({ id }) => {
+          const { visible, opacity, lastOpacity } = layerStates[id]
+          return [id, { visible, opacity, lastOpacity }]
+        })) as Record<CardiovascularLayerId, CardiovascularState>
+        : null
+      setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => [
+        id, cardiovascularLayers.some(group => group.id === id) ? { ...previous[id], visible: false } : previous[id],
+      ])) as LayerStates)
+      return
+    }
+    if (visibleState === 'mixed') {
+      cardiovascularMemory.current = null
+      setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => {
+        if (!cardiovascularLayers.some(group => group.id === id)) return [id, previous[id]]
+        const layer = previous[id]
+        return [id, { ...layer, visible: true, status: layer.status === 'idle' ? 'loading' : layer.status }]
+      })) as LayerStates)
+      return
+    }
+    const saved = cardiovascularMemory.current
+    const restoreSaved = saved !== null
+    setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => {
+      if (!cardiovascularLayers.some(group => group.id === id)) return [id, previous[id]]
+      const layer = previous[id]
+      const remembered = saved?.[id as CardiovascularLayerId]
+      const visible = restoreSaved ? remembered?.visible ?? false : true
+      const opacity = restoreSaved ? remembered?.opacity ?? layer.opacity : 100
+      return [id, {
+        ...layer,
+        visible,
+        opacity,
+        lastOpacity: restoreSaved ? remembered?.lastOpacity ?? layer.lastOpacity : 100,
+        status: visible && layer.status === 'idle' ? 'loading' : layer.status,
+      }]
+    })) as LayerStates)
+    cardiovascularMemory.current = null
+  }
+  const hideAllCardiovascular = () => {
+    if (isolation) restore(false)
+    cardiovascularMemory.current = Object.fromEntries(cardiovascularLayers.map(({ id }) => {
+      const { visible, opacity, lastOpacity } = layerStates[id]
+      return [id, { visible, opacity, lastOpacity }]
+    })) as Record<CardiovascularLayerId, CardiovascularState>
+    setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => [
+      id, isCardiovascularLayer(id)
+        ? { ...previous[id], visible: false }
+        : previous[id],
+    ])) as LayerStates)
+  }
   const setOpacity = (id: LayerId, opacity: number) => {
-    if (isolated === id) setIsolation(previous => previous && { ...previous, opacity })
-    else updateLayer(id, layer => ({ ...layer, opacity, lastOpacity: opacity || layer.lastOpacity }))
+    if (isolated && isolationLayers(isolated).includes(id)) {
+      setIsolation(previous => previous && { ...previous, opacity: { ...previous.opacity, [id]: opacity } })
+      return
+    }
+    if (isolation) restore(false)
+    if (isCardiovascularLayer(id)) cardiovascularMemory.current = null
+    updateLayer(id, layer => ({ ...layer, opacity, lastOpacity: opacity || layer.lastOpacity }))
+  }
+  const focusCardiovascular = () => {
+    const visible = cardiovascularLayers.filter(({ id }) => isDisplayed(presentation[id])).map(({ id }) => id)
+    if (visible.length) navigation.current?.focusLayers(visible)
   }
   const retryLayer = (id: LayerId) => updateLayer(id, layer => layer.status === 'error'
     ? { ...layer, status: 'loading', attempt: layer.attempt + 1 } : layer)
+  const retryIsolation = () => {
+    if (!requested) return
+    const failedLayers = isolationLayers(requested)
+    setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => [
+      id, failedLayers.includes(id) && previous[id].status === 'error'
+        ? { ...previous[id], status: 'loading', attempt: previous[id].attempt + 1 }
+        : previous[id],
+    ])) as LayerStates)
+  }
   const resetViewer = () => {
+    cardiovascularMemory.current = null
     setIsolation(null)
     setLayerStates(previous => {
       const defaults = initialLayers()
-      for (const { id, defaultVisible } of layers) {
+      for (const { id, defaultVisible } of allLayers) {
         const layer = previous[id]
         const retain = layer.status === 'ready' || (defaultVisible && layer.status === 'loading')
         defaults[id].status = retain ? layer.status : defaults[id].status
@@ -165,7 +329,7 @@ function Atlas() {
     navigation.current?.move('reset')
   }
   const retryRenderer = () => {
-    setLayerStates(previous => Object.fromEntries(layers.map(({ id }) => [
+    setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => [
       id, previous[id].status === 'idle' ? previous[id] : {
         ...previous[id], status: 'loading', attempt: previous[id].attempt + 1,
       },
@@ -183,6 +347,61 @@ function Atlas() {
     if (up) setSheet(sheet === 'closed' ? 'half' : 'full')
     else if (sheet === 'half') closeSheet()
     else if (sheet === 'full') setSheet('half')
+  }
+
+  const renderLayer = ({ id, label }: { id: LayerId; label: string }) => {
+    const { visible, opacity, status } = presentation[id]
+    const details = coverage[id]
+    return <section className="layer" key={id} aria-label={label}>
+      <div className="layer-row">
+        <button type="button" role="switch" className="layer-switch" aria-labelledby={id + '-label'}
+          aria-checked={visible} disabled={contextLost} onClick={() => toggle(id, !visible)}>
+          <span className={`layer-color ${id}`} />
+          <span className="layer-name" id={id + '-label'}>{label}</span>
+          <span aria-hidden="true" className="switch-state">{visible ? 'On' : 'Off'}</span>
+        </button>
+        {details && <button type="button" className="coverage-toggle icon-button"
+          aria-label={`Coverage for ${label}`} aria-controls={id + '-coverage'}
+          aria-expanded={coverageOpen === id} title="Coverage information"
+          onClick={() => setCoverageOpen(coverageOpen === id ? null : id)}><Icon name="info" /></button>}
+        {!visible && <button type="button" className="layer-action" id={id + '-isolate'} aria-label={`Isolate ${label}`}
+          disabled={contextLost} onClick={() => isolate(id)}>Isolate</button>}
+      </div>
+      {details && coverageOpen === id && <div className="coverage" id={id + '-coverage'}>
+        <strong>{details.title}</strong>
+        {details.description
+          ? <p>{details.description}</p>
+          : <>
+            <p><b>Includes</b> {details.included}</p>
+            <p><b>May be missing</b> {details.unavailable}</p>
+          </>}
+      </div>}
+      {visible && <div className="layer-options">
+        <div className="opacity-label">
+          <label htmlFor={id + '-opacity'}>Opacity</label>
+          <span className="opacity-value">{opacity}%</span>
+        </div>
+        <input id={id + '-opacity'} aria-label={label + ' opacity'} type="range" min="0" max="100"
+          value={opacity} disabled={contextLost}
+          onChange={event => setOpacity(id, event.currentTarget.valueAsNumber)} />
+        <div className="layer-actions">
+          <button type="button" className="layer-action" aria-label={`Focus ${label}`}
+            disabled={contextLost || status !== 'ready'} onClick={() => navigation.current?.focus(id)}>Focus</button>
+          <button type="button" className="layer-action" id={id + '-isolate'} aria-label={`Isolate ${label}`}
+            disabled={contextLost || isolated === id}
+            onClick={() => isolate(id)}>Isolate</button>
+          {opacity === 0 && <span className="transparent-state">Transparent</span>}
+        </div>
+      </div>}
+      {!contextLost && status === 'loading' && <small className="layer-loading" role="status">
+        <i aria-hidden="true" />Loading {label}
+      </small>}
+      {!contextLost && status === 'error' && (visible || requested === id) && <div className="layer-error">
+        <p role="alert">{label} couldn’t load.</p>
+        {requested !== id && <button type="button" className="layer-action"
+          onClick={() => retryLayer(id)}>Retry {label}</button>}
+      </div>}
+    </section>
   }
 
   const escapeWorkspace = useEffectEvent(() => {
@@ -277,56 +496,51 @@ function Atlas() {
           </div>
           <div className="panel-heading"><Icon name="layers" /><h2>Layers</h2></div>
           <div className="layer-list" id="layer-list">
-          {layers.map(({ id, label }) => {
-            const { visible, opacity, status } = presentation[id]
-            const details = coverage[id]
-            return <section className="layer" key={id} aria-label={label}>
-              <div className="layer-row">
-                <button type="button" role="switch" className="layer-switch" aria-labelledby={id + '-label'}
-                  aria-checked={visible} disabled={contextLost} onClick={() => toggle(id, !visible)}>
-                  <span className={`layer-color ${id}`} />
-                  <span className="layer-name" id={id + '-label'}>{label}</span>
-                  <span aria-hidden="true" className="switch-state">{visible ? 'On' : 'Off'}</span>
-                </button>
-                {details && <button type="button" className="coverage-toggle icon-button"
-                  aria-label={`Coverage for ${label}`} aria-controls={id + '-coverage'}
-                  aria-expanded={coverageOpen === id} title="Limited coverage"
-                  onClick={() => setCoverageOpen(coverageOpen === id ? null : id)}><Icon name="info" /></button>}
-                {!visible && <button type="button" className="layer-action" id={id + '-isolate'} aria-label={`Isolate ${label}`}
-                  disabled={contextLost} onClick={() => isolate(id)}>Isolate</button>}
-              </div>
-              {details && coverageOpen === id && <div className="coverage" id={id + '-coverage'}>
-                <strong>Limited coverage</strong>
-                <p><b>Includes</b> {details.included}</p>
-                <p><b>Unavailable</b> {details.unavailable}</p>
-              </div>}
-              {visible && <div className="layer-options">
-                <div className="opacity-label">
-                  <label htmlFor={id + '-opacity'}>Opacity</label>
-                  <span className="opacity-value">{opacity}%</span>
-                </div>
-                <input id={id + '-opacity'} aria-label={label + ' opacity'} type="range" min="0" max="100"
-                  value={opacity} disabled={contextLost}
-                  onChange={event => setOpacity(id, event.currentTarget.valueAsNumber)} />
-                <div className="layer-actions">
-                  <button type="button" className="layer-action" aria-label={`Focus ${label}`}
-                    disabled={contextLost || status !== 'ready'} onClick={() => navigation.current?.focus(id)}>Focus</button>
-                  <button type="button" className="layer-action" id={id + '-isolate'} aria-label={`Isolate ${label}`}
-                    disabled={contextLost || isolated === id}
-                    onClick={() => isolate(id)}>Isolate</button>
-                  {opacity === 0 && <span className="transparent-state">Transparent</span>}
-                </div>
-              </div>}
-              {!contextLost && status === 'loading' && <small className="layer-loading" role="status">
-                <i aria-hidden="true" />Loading {label}
-              </small>}
-              {!contextLost && status === 'error' && (visible || requested === id) && <div className="layer-error">
-                <p role="alert">{label} couldn’t load.</p>
-                {requested !== id && <button type="button" className="layer-action"
-                  onClick={() => retryLayer(id)}>Retry {label}</button>}
-              </div>}
-            </section>
-          })}
+          {layers.map(renderLayer)}
+          <section className="layer cardiovascular-parent" aria-label="Cardiovascular System">
+            <div className="layer-row">
+              <button type="button" role="checkbox" className="layer-switch" aria-labelledby="cardiovascular-label"
+                aria-checked={cardiovascularState === 'mixed' ? 'mixed' : cardiovascularState === 'on'}
+                disabled={contextLost} onClick={toggleCardiovascular}>
+                <span className="layer-color cardiovascular-system" />
+                <span className="layer-name" id="cardiovascular-label">Cardiovascular System</span>
+                <span aria-hidden="true" className="switch-state">
+                  {cardiovascularState === 'mixed' ? 'Mixed' : cardiovascularState === 'on' ? 'On' : 'Off'}
+                </span>
+              </button>
+              <button type="button" className="coverage-toggle icon-button"
+                aria-label="Coverage for Cardiovascular System" aria-controls="cardiovascular-coverage"
+                aria-expanded={coverageOpen === 'cardiovascular-system'} title="Coverage information"
+                onClick={() => setCoverageOpen(coverageOpen === 'cardiovascular-system' ? null : 'cardiovascular-system')}>
+                <Icon name="info" />
+              </button>
+              <button type="button" className="cardiovascular-expand icon-button"
+                aria-label={`${cardiovascularExpanded ? 'Collapse' : 'Expand'} Cardiovascular System`}
+                aria-controls="cardiovascular-children" aria-expanded={cardiovascularExpanded}
+                onClick={() => setCardiovascularExpanded(value => !value)}>
+                <Icon name={cardiovascularExpanded ? 'up' : 'down'} />
+              </button>
+            </div>
+            {coverageOpen === 'cardiovascular-system' && <div className="coverage cardiovascular-coverage"
+              id="cardiovascular-coverage">
+              <strong>{coverage['cardiovascular-system']!.title}</strong>
+              <p>{coverage['cardiovascular-system']!.description}</p>
+            </div>}
+            <div className="cardiovascular-actions" role="group" aria-label="Cardiovascular System actions">
+              <button type="button" className="layer-action" aria-label="Focus Cardiovascular System"
+                disabled={contextLost || !cardiovascularFocusable} onClick={focusCardiovascular}>Focus</button>
+              <button type="button" className="layer-action" id="cardiovascular-isolate"
+                aria-label="Isolate Cardiovascular System"
+                disabled={contextLost || isolation?.requested === 'cardiovascular-system'}
+                onClick={() => isolate('cardiovascular-system')}>Isolate</button>
+              {cardiovascularState === 'mixed' && !isolation && <button type="button" className="layer-action"
+                onClick={hideAllCardiovascular}>Hide all</button>}
+            </div>
+            {cardiovascularExpanded && <div className="cardiovascular-children" id="cardiovascular-children"
+              role="group" aria-label="Cardiovascular System child layers">
+              {cardiovascularLayers.map(renderLayer)}
+            </div>}
+          </section>
           <button className="reset-viewer" type="button" disabled={contextLost} onClick={resetViewer}>
             <Icon name="reset" />Reset viewer
           </button>
@@ -353,12 +567,9 @@ function Atlas() {
               <Icon name="panel" /><span>{panelOpen ? 'Hide panel' : 'Show panel'}</span>
             </button>
             {!contextLost && isolation && requested && <div className="isolation-bar">
-              <span role="status">{isolated === requested ? `Viewing ${layers.find(layer => layer.id === requested)?.label}`
-                : layerStates[requested].status === 'error' ? 'Could not isolate system'
-                  : `Loading ${layers.find(layer => layer.id === requested)?.label} to isolate`}</span>
-              {layerStates[requested].status === 'error' && <button type="button" className="layer-action"
-                aria-label={`Retry ${layers.find(layer => layer.id === requested)?.label}`}
-                onClick={() => retryLayer(requested)}>Retry</button>}
+              <span role="status">{isolationStatus}</span>
+              {isolationFailed && <button type="button" className="layer-action"
+                aria-label={`Retry ${isolationLabel(requested)}`} onClick={retryIsolation}>Retry</button>}
               <button type="button" className="layer-action" ref={isolationAction} onClick={endIsolation}>
                 {isolated === requested ? 'Restore view' : 'Cancel isolation'}
               </button>

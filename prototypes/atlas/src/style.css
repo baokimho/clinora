@@ -73,8 +73,9 @@ h2 { margin: 0; letter-spacing: -.025em; font-size: 17px; }
   border: 1px solid #b3becd; background: #f1f3f7; color: var(--muted); font-size: 11px; font-weight: 750;
 }
 .layer-switch[aria-checked=true] .switch-state { background: var(--blue); border-color: var(--blue); color: white; }
+.layer-switch[aria-checked=mixed] .switch-state { background: #fff1d6; border-color: #bd8c38; color: #69470a; }
 .layer-switch:not(:disabled):hover { background: #f0f4fb; }
-.coverage-toggle.icon-button { width: 32px; height: 44px; flex: none; color: var(--muted); }
+.coverage-toggle.icon-button { width: 44px; min-width: 44px; height: 44px; flex: none; color: var(--muted); }
 .coverage-toggle svg { width: 16px; height: 16px; }
 .coverage-toggle[aria-expanded=true] { color: var(--blue); background: #eaf0fb; }
 .coverage { margin: 0 2px 8px; padding: 8px 10px; background: #f0f4fa; border-radius: 6px; font-size: 12px; }
@@ -96,6 +97,17 @@ h2 { margin: 0; letter-spacing: -.025em; font-size: 17px; }
 .layer-color.respiratory-system { background: #bc8daa; border-color: #805871; }
 .layer-color.digestive-system { background: #cba772; border-color: #876740; }
 .layer-color.urinary-system { background: #99aec9; border-color: #5c7693; }
+.layer-color.heart { background: #b94c4e; border-color: #8e3538; }
+.layer-color.arteries { background: #d65d58; border-color: #a33c39; }
+.layer-color.veins { background: #637bc3; border-color: #455a9d; }
+.layer-color.cardiovascular-system { background: linear-gradient(90deg, #d65d58 0 50%, #637bc3 50%); border-color: #59678c; }
+.cardiovascular-parent { border-bottom: 1px solid var(--line); }
+.cardiovascular-expand { width: 44px; min-width: 44px; color: var(--muted); }
+.cardiovascular-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 0 6px 12px; }
+.cardiovascular-actions .layer-action { min-height: 44px; padding-inline: 9px; }
+.cardiovascular-children { padding: 0 0 2px 10px; border-inline-start: 2px solid #dbe3f1; margin-inline-start: 13px; }
+.cardiovascular-children .layer { padding-inline-start: 2px; }
+.cardiovascular-coverage { margin-inline: 10px; }
 .icon-button {
   width: 44px; height: 44px; display: grid; place-items: center; border: 0;
   border-radius: 8px; background: transparent; padding: 0;
