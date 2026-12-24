@@ -88,3 +88,56 @@ if ($LASTEXITCODE -ne 0) { throw 'Visceral derivation failed' }
 The [allowlist](visceral-allowlist.json) pins the 15.2C manifest and identifies exact technical source object names within its visceral mapping. The command verifies the original Blender digest and all three input manifests before and after work. It copies reviewed flat GLB roots and only their reachable meshes, materials and packed accessor bytes. Repacking writes fresh buffer offsets and zero alignment padding. It validates the new GLBs and maps them back to the original source and parent GLB revision. Each placed mesh remains individually selectable.
 
 Output installs into a new directory only after Blender round-trip and regional alignment pass. The candidate and point projections remain under the working run folder if validation stops. The selected set and exclusions are summarised in the [inspection record](../../docs/atlas-inspection.md#task-153b-visceral-separation). Generated GLBs and reports stay private and ignored.
+
+## Cardiovascular internal candidates
+
+The approved internal feasibility split uses `heart.glb` for Heart and named coronary candidates, and `vascular-network.glb` for the other approved vascular candidates. The latter keeps independently selectable nodes and records `Arteries` and `Veins` memberships in its asset manifest. Membership comes only from the revision-pinned inspection CSV; the 9 dedicated reproductive placements, 25 unresolved placements, and both unresolved aggregate curves stay outside the candidate exports.
+
+Use Blender 5.3.1 with embedded auto-execution disabled. This pipeline reads the original model and the reviewed CSV, then reuses `export_baseline.py` evaluation and `validate_baseline.py` round-trip checks. It does not modify an existing baseline or integrate either asset into the viewer.
+
+```powershell
+$atlasBlender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+$atlasSource = 'Clinora-Assets\originals\Z-Anatomy\Z-Anatomy.blend'
+$atlasInspection = 'Clinora-Assets\working\atlas-cardiovascular-inspection'
+$atlasWorking = 'Clinora-Assets\working'
+$atlasCardioRun = [guid]::NewGuid().ToString('N')
+$atlasCardioOutput = Join-Path 'Clinora-Assets\exports' `
+  ("z-anatomy-1.0-cardiovascular-candidate-" + $atlasCardioRun)
+$atlasCardioLog = Join-Path $atlasWorking ("cardiovascular-export-" + $atlasCardioRun + ".log")
+& $atlasBlender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+  --python tools\atlas\derive_cardiovascular.py -- --input $atlasSource `
+  --inspection $atlasInspection --working $atlasWorking --output $atlasCardioOutput `
+  *> $atlasCardioLog
+$atlasExit = $LASTEXITCODE
+if ($atlasExit -ne 0) { throw "Cardiovascular candidate export failed (Blender exit $atlasExit). See the run log." }
+```
+
+The generated GUID gives every export and log a fresh path; the exporter refuses an existing output directory. Do not reuse the accepted `z-anatomy-1.0-cardiovascular-candidate-final` path. The script requires the source and inspection CSV hashes pinned by `cardiovascular-allowlist.json`, checks the approved class and group counts, validates each GLB's node selection, source-world vertex positions, transforms, winding, triangle counts, and region landmarks, then renders front, oblique, heart, and pelvis views for visual review. Diagnostics and review images stay under a new `atlas-cardiovascular-*` working directory. Existing baselines are never replaced. This is technical candidate evidence only: cardiovascular branch identity, clinical completeness, production use, viewer integration, and public redistribution remain unapproved.
+
+After exporting, validate the accepted candidate against the checksum-pinned parent GLB and the actual viewer layer revisions without rendering or exporting:
+
+```powershell
+$atlasCardioValidation = Join-Path $atlasWorking `
+  ("cardiovascular-parent-validation-" + $atlasCardioRun + ".json")
+& $atlasBlender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+  --python tools\atlas\validate_cardiovascular_parent.py -- --input $atlasSource `
+  --inspection $atlasInspection --asset-root 'Clinora-Assets\exports\z-anatomy-1.0' `
+  --candidate $atlasCardioOutput --output $atlasCardioValidation
+if ($LASTEXITCODE -ne 0) { throw 'Cardiovascular parent and alignment validation failed' }
+```
+
+This read-only validator checks source and manifest provenance, all mapped candidate placements, direct GLB mesh attributes, vertex positions, normals, indices and winding, materials, world transforms, shared-mesh ownership, group mapping, and sampled source-relative offsets to Skeletal, Muscular, Respiratory, Digestive, and Urinary assets. The report path must be new. It distinguishes geometry equivalence from whole-file binary equality and records the landmark coverage that remains unverified.
+
+For the extended visual review, use a fresh working directory and preserve the accepted candidate directory:
+
+```powershell
+$atlasCardioReview = Join-Path $atlasWorking `
+  ("cardiovascular-task-15-3b-visual-review-" + $atlasCardioRun)
+& $atlasBlender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+  --python tools\atlas\review_cardiovascular.py -- --input $atlasSource `
+  --inspection $atlasInspection --candidate $atlasCardioOutput --output $atlasCardioReview
+if ($LASTEXITCODE -ne 0) { throw 'Cardiovascular visual review failed' }
+& tools\atlas\compose_cardiovascular_contact_sheets.ps1 -ReviewDirectory $atlasCardioReview
+```
+
+The review verifies manifest checksums and source-reference ownership, imports both GLBs, and tests all seven Heart/Arteries/Veins visibility combinations. It renders the required views, regions, and multi-layer scenarios with in-memory diagnostic materials. Full-body and regional source-before images include both unresolved aggregate curves (598 splines), while their bounds are excluded from regional framing so each before/after pair shares its camera. The before/after and multi-layer reference panels use evaluated source `.blend` geometry, not the parent GLBs; they must not be described as parent-GLB alignment checks. The output directory must be new so existing review evidence is not overwritten.

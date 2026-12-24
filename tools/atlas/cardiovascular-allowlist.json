@@ -1,0 +1,31 @@
+{
+  "source_sha256": "663dc1e7237c1781daa9e12bb29b0642e0b0496391cc946664f4cb52578f2732",
+  "inspection_csv_sha256": "3253dfab6aedfa7d96bbe0fe17b4640544be15be69153590da47f486630f05c0",
+  "expected_classifications": {
+    "Eligible for Full Body Atlas": 433,
+    "Dedicated reproductive anatomy": 9,
+    "Unresolved / requires review": 25
+  },
+  "candidate_classification": "Eligible for Full Body Atlas",
+  "heart_tags": [
+    "Heart",
+    "Coronary circulation",
+    "Pulmonary valve boundary"
+  ],
+  "network_group_tags": {
+    "arteries": "Arteries",
+    "veins": "Veins"
+  },
+  "expected": {
+    "candidate_placements": 433,
+    "candidate_triangles": 1164789,
+    "heart_placements": 19,
+    "heart_triangles": 148219,
+    "network_placements": 414,
+    "network_triangles": 1016570,
+    "arteries_placements": 283,
+    "arteries_triangles": 592058,
+    "veins_placements": 131,
+    "veins_triangles": 424512
+  }
+}
