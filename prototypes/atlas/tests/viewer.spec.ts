@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { PerspectiveCamera, Vector3 } from 'three'
+import { assetResources } from '../src/layers'
+import {
+  placementId, resolveSelectionGroups, selectionGroups, selectionProbePlacements, targetForPlacement,
+} from '../src/selection'
 import { evidence, url } from '../playwright.config'
 
 const muscle = '/atlas-assets/muscular-system.glb'
@@ -14,10 +18,18 @@ const vascular = '/atlas-assets/vascular-network.glb'
 const cardiovascularGroups = '/atlas-assets/cardiovascular-groups.json'
 const allowedAssets = [muscle, skeleton]
 const canvas = (page: Page) => page.locator('canvas')
+const selectedLabel = (page: Page) => page.locator('.selection-feedback span')
 const status = (page: Page) => page.locator('.stage-top').getByRole('status')
 const layerSwitch = (page: Page, name: string) => page.getByRole('switch', { name, exact: true })
 const cardioParent = (page: Page) => page.getByRole('checkbox', { name: 'Cardiovascular System' })
-const openCardio = (page: Page) => page.getByRole('button', { name: 'Expand Cardiovascular System' }).click()
+const openCardio = async (page: Page) => {
+  const expand = page.getByRole('button', { name: 'Expand Cardiovascular System' })
+  if (await expand.isVisible()) {
+    await expand.click()
+  } else {
+    await expect(page.getByRole('button', { name: 'Collapse Cardiovascular System' })).toBeVisible()
+  }
+}
 const layerNames = [
   'Muscular System', 'Skeletal System', 'Muscular Insertions', 'Respiratory System', 'Digestive System', 'Urinary System',
 ]
@@ -54,6 +66,15 @@ const assetCounts = (page: Page) => {
     if (path.startsWith('/atlas-assets/')) counts[path] = (counts[path] ?? 0) + 1
   })
   return counts
+}
+async function clickSelectionProbe(page: Page, name: string) {
+  const element = canvas(page)
+  const probes = JSON.parse((await element.getAttribute('data-selection-probes')) ?? '{}') as
+    Record<string, { x: number; y: number }>
+  const point = probes[name]
+  expect(point, `selection probe ${name} should be in view`).toBeTruthy()
+  const bounds = (await element.boundingBox())!
+  await page.mouse.click(bounds.x + point.x, bounds.y + point.y)
 }
 const painted = (page: Page) => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
@@ -350,14 +371,22 @@ test('context loss tears down the canvas and can retry', async ({ page }) => {
   await page.goto('/')
   await ready(page)
   expect(requests).toBe(2)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(canvas(page)).toHaveAttribute('data-highlight-clones-skeletal-system', /[1-9]\d*/)
   await canvas(page).evaluate(element =>
     (element as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
   await expect(page.getByRole('alert')).toContainText('3D view unavailable')
   await expect(canvas(page)).toHaveCount(0)
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
   await shot(page, 'webgl-context-lost')
   await button(page, 'Retry 3D view').click()
-  await ready(page)
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await expect(canvas(page)).toHaveAttribute('data-skeletal-system-triangles', '1888680')
   await expect(canvas(page)).toHaveCount(1)
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
   expect(requests).toBe(4)
 })
 
@@ -1135,6 +1164,40 @@ test('Cardiovascular hierarchy fits desktop, tablet and phone viewports', async 
   expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
 })
 
+test('vascular placement registration failure disposes shared geometry once and can retry', async ({ page }) => {
+  await page.goto('/')
+  await ready(page)
+  await page.evaluate(async () => {
+    const url = performance.getEntriesByType('resource').find(entry => entry.name.includes('GLTFLoader'))?.name
+    if (!url) throw new Error('GLTFLoader module request missing')
+    const { GLTFLoader } = await import(/* @vite-ignore */ url) as typeof import('three/addons/loaders/GLTFLoader.js')
+    const parse = GLTFLoader.prototype.parseAsync
+    GLTFLoader.prototype.parseAsync = async function (...args) {
+      GLTFLoader.prototype.parseAsync = parse
+      const asset = await parse.apply(this, args)
+      const geometries = new Set<import('three').BufferGeometry>()
+      asset.scene.traverse(object => {
+        if ('geometry' in object) geometries.add(object.geometry as import('three').BufferGeometry)
+      })
+      const shared = geometries.values().next().value
+      if (!shared) throw new Error('Expected vascular geometry')
+      let disposals = 0
+      shared.addEventListener('dispose', () => {
+        document.body.dataset.vascularDisposals = String(++disposals)
+      })
+      asset.parser.associations.delete(asset.scene.children.at(-1)!)
+      return asset
+    }
+  })
+  await openCardio(page)
+  await layerSwitch(page, 'Arteries').click()
+  await expect(page.getByRole('alert')).toContainText('Arteries couldn’t load.')
+  await expect(page.locator('body')).toHaveAttribute('data-vascular-disposals', '1')
+  await expect(canvas(page)).not.toHaveAttribute('data-arteries-placements', '283')
+  await button(page, 'Retry Arteries').click()
+  await expect(canvas(page)).toHaveAttribute('data-arteries-placements', '283')
+})
+
 test('Cardiovascular unmount aborts pending shared resource work', async ({ page }) => {
   const requests = assetCounts(page)
   let release!: () => void
@@ -1560,5 +1623,830 @@ test('Cardiovascular parent controls fit target desktop, tablet, phone and lands
     await page.keyboard.press('Tab')
     await expect(button(page, 'Coverage for Cardiovascular System')).toBeFocused()
     if (width === 360) await shot(page, 'cardiovascular-parent-actions-360x800')
+  }
+})
+
+test('visible placements can be selected, highlighted, focused and cleared accessibly', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  const startingPose = await cameraPose(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  const selectionPose = await cameraPose(page)
+  await clickSelectionProbe(page, 'left-femur')
+  const feedback = page.locator('.selection-feedback')
+  await expect(feedback).toBeVisible()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(selectedLabel(page)).toHaveAttribute('aria-live', 'polite')
+  await expect(feedback.getByRole('button', { name: 'Clear selection' })).toBeVisible()
+  await expect(canvas(page)).toHaveAttribute('data-selected-layer', 'skeletal-system')
+  const femur = selectionProbePlacements['left-femur']
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', `placement:${placementId(femur)}`)
+  await expect(canvas(page)).toHaveAttribute('data-pick-intersections', /\d+/)
+  await expect.poll(() => cameraPose(page)).not.toEqual(selectionPose)
+  await shot(page, 'selection-femur-focused')
+  await feedback.getByRole('button', { name: 'Clear selection' }).click()
+  await expect(feedback).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Interactive anatomy viewport' })).toBeFocused()
+  const restoredPose = await cameraPose(page)
+  for (const key of ['camera', 'target', 'orientation'] as const) {
+    restoredPose[key].forEach((value, index) => expect(value).toBeCloseTo(selectionPose[key][index], 6))
+  }
+  await button(page, 'Restore view').click()
+  const restoredOriginal = await cameraPose(page)
+  for (const key of ['camera', 'target', 'orientation'] as const) {
+    restoredOriginal[key].forEach((value, index) => expect(value).toBeCloseTo(startingPose[key][index], 6))
+  }
+  await clickSelectionProbe(page, 'left-femur')
+  await expect(feedback).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(feedback).toHaveCount(0)
+  const escapedPose = await cameraPose(page)
+  for (const key of ['camera', 'target', 'orientation'] as const) {
+    escapedPose[key].forEach((value, index) => expect(value).toBeCloseTo(startingPose[key][index], 6))
+  }
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+})
+
+test('selection maps heart and lung placements to their prototype groups without extra requests', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'heart')
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', 'target:heart-exploration')
+  await shot(page, 'selection-heart-group')
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await button(page, 'Restore view').click()
+
+  await layerSwitch(page, 'Muscular System').click()
+  await layerSwitch(page, 'Skeletal System').click()
+  await layerSwitch(page, 'Respiratory System').click()
+  await expect(canvas(page)).toHaveAttribute('data-respiratory-system-triangles', '100772')
+  await clickSelectionProbe(page, 'left-lung')
+  await expect(selectedLabel(page)).toHaveText('Left lung')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', 'target:left-lung')
+  await shot(page, 'selection-left-lung-group')
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await clickSelectionProbe(page, 'right-lung')
+  await expect(selectedLabel(page)).toHaveText('Right lung')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', 'target:right-lung')
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await layerSwitch(page, 'Respiratory System').click()
+  await layerSwitch(page, 'Digestive System').click()
+  await expect(canvas(page)).toHaveAttribute('data-digestive-system-triangles', '606558')
+  await clickSelectionProbe(page, 'liver')
+  await expect(selectedLabel(page)).toHaveText('Liver')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', 'target:liver')
+  await shot(page, 'selection-liver-group')
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [heart]: 1, [respiratory]: 1, [digestive]: 1,
+  })
+})
+
+test('hidden and transparent anatomy is not selectable and touch selects a visible placement', async ({ browser }) => {
+  const page = await browser.newPage({
+    reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+  })
+  try {
+    const requests = assetCounts(page)
+    await page.goto(url)
+    await ready(page)
+    await sheet(page).tap()
+    await layerSwitch(page, 'Muscular System').scrollIntoViewIfNeeded()
+    await button(page, 'Isolate Muscular System').tap()
+    await expect(page.getByText('Viewing Muscular System', { exact: true })).toBeVisible()
+    const muscleOpacity = slider(page, 'Muscular System')
+    await muscleOpacity.fill('0')
+    await clickSelectionProbe(page, 'left-biceps')
+    await expect(page.locator('.selection-feedback')).toHaveCount(0)
+    await muscleOpacity.fill('100')
+    const probe = JSON.parse((await canvas(page).getAttribute('data-selection-probes'))!)['left-biceps']
+    const bounds = (await canvas(page).boundingBox())!
+    await page.touchscreen.tap(bounds.x + probe.x, bounds.y + probe.y)
+    await expect(selectedLabel(page)).toHaveText('Structure selected')
+    await shot(page, 'selection-mobile-muscle')
+    expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+  } finally {
+    await page.close()
+  }
+})
+
+test('Cardiovascular cloned placements remain selectable without duplicate network requests', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await button(page, 'Isolate Arteries').click()
+  await expect(page.getByText('Viewing Arteries', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'abdominal-aorta')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(canvas(page)).toHaveAttribute('data-selected-layer', 'arteries')
+  await shot(page, 'selection-arterial-network')
+  await button(page, 'Clear selection').click()
+  await button(page, 'Restore view').click()
+  await button(page, 'Isolate Veins').click()
+  await expect(page.getByText('Viewing Veins', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'inferior-vena-cava')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(canvas(page)).toHaveAttribute('data-selected-layer', 'veins')
+  await shot(page, 'selection-venous-network')
+  expect(requests).toEqual({
+    [muscle]: 1, [skeleton]: 1, [vascular]: 1, [cardiovascularGroups]: 1,
+  })
+})
+
+test('manual orbit input cancels autofocus and preserves selection without restoring over newer camera pose', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  await expect(canvas(page)).toHaveAttribute('data-transitioning', 'true')
+  const bounds = (await canvas(page).boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+  await page.mouse.down()
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  const interruptedPose = await cameraPose(page)
+  await page.mouse.move(bounds.x + bounds.width / 2 + 34, bounds.y + bounds.height / 2 + 8, { steps: 8 })
+  await page.mouse.up()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  expect(await cameraPose(page)).not.toEqual(interruptedPose)
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target',
+    `placement:${placementId(selectionProbePlacements['left-femur'])}`)
+  await button(page, 'Reset camera').click()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+})
+
+test('pan, wheel, keyboard navigation, orientation presets and camera reset preserve selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  const selected = `placement:${placementId(selectionProbePlacements['left-femur'])}`
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', selected)
+  const bounds = (await canvas(page).boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(bounds.x + bounds.width / 2 + 34, bounds.y + bounds.height / 2 + 12)
+  await page.mouse.up({ button: 'right' })
+  await page.mouse.wheel(0, -120)
+  await page.getByRole('region', { name: 'Interactive anatomy viewport' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await button(page, 'Back view').click()
+  await button(page, 'Reset camera').click()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target', selected)
+})
+
+test('same-target refocus and A-to-B selection keep the first camera snapshot; empty click keeps current pose', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  const initial = await cameraPose(page)
+  await clickSelectionProbe(page, 'left-femur')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await button(page, 'Back view').click()
+  const focusedDistance = await distance(page)
+  await button(page, 'Zoom out').click()
+  const zoomedOut = await distance(page)
+  expect(zoomedOut).toBeGreaterThan(focusedDistance * 1.15)
+  await clickSelectionProbe(page, 'left-femur')
+  const refocused = await projectedFrame(page, await worldFrame(page), 'Back')
+  expect(refocused.distance).toBeLessThan(zoomedOut * .9)
+  expect(refocused.fill).toBeGreaterThan(.55)
+  await expect(canvas(page)).toHaveAttribute('data-selected-target',
+    `placement:${placementId(selectionProbePlacements['left-femur'])}`)
+  await button(page, 'Front view').click()
+  await clickSelectionProbe(page, 'right-femur')
+  await expect(canvas(page)).toHaveAttribute('data-selected-target',
+    `placement:${placementId(selectionProbePlacements['right-femur'])}`)
+  await expect(canvas(page)).toHaveAttribute('data-highlight-clones-skeletal-system', /[1-9]\d*/)
+  await expect(canvas(page)).toHaveAttribute('data-highlight-clones-muscular-system', '0')
+  await button(page, 'Clear selection').click()
+  const restored = await cameraPose(page)
+  for (const key of ['camera', 'target', 'orientation'] as const) {
+    restored[key].forEach((value, index) => expect(value).toBeCloseTo(initial[key][index], 6))
+  }
+
+  await clickSelectionProbe(page, 'left-femur')
+  const beforeEmptyClick = await cameraPose(page)
+  const bounds = (await canvas(page).boundingBox())!
+  await page.mouse.click(bounds.x + 5, bounds.y + 5)
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
+  expect(await cameraPose(page)).toEqual(beforeEmptyClick)
+})
+
+test('hidden and zero-opacity targets clear selection without restoring over the current camera', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  await button(page, 'Restore view').click()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  const beforeHide = await cameraPose(page)
+  await layerSwitch(page, 'Skeletal System').click()
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
+  expect(await cameraPose(page)).toEqual(beforeHide)
+
+  await layerSwitch(page, 'Skeletal System').click()
+  await expect(canvas(page)).toHaveAttribute('data-skeletal-system-triangles', '1888680')
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  const beforeTransparent = await cameraPose(page)
+  await slider(page, 'Skeletal System').fill('0')
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
+  expect(await cameraPose(page)).toEqual(beforeTransparent)
+})
+
+test('reset camera preserves selection and reset viewer clears the selection session', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  await button(page, 'Reset camera').click()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await button(page, 'Reset viewer').click()
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
+  await expect(layerSwitch(page, 'Muscular System')).toBeChecked()
+  await expect(layerSwitch(page, 'Skeletal System')).toBeChecked()
+  await expect(slider(page, 'Muscular System')).toHaveValue('100')
+  await expect(slider(page, 'Skeletal System')).toHaveValue('100')
+})
+
+test('selection mapping falls back safely on asset, mapping, layer or node mismatch', async () => {
+  const heartGroup = selectionGroups.find(group => group.id === 'target:heart-exploration')!
+  const selectedPlacement = heartGroup.placements[0]
+  const complete = new Map(heartGroup.placements.map(reference => [
+    placementId(reference), { reference },
+  ]))
+  expect(targetForPlacement(selectedPlacement, complete)).toBe(heartGroup)
+
+  complete.delete(placementId(heartGroup.placements[18]))
+  expect(targetForPlacement(selectedPlacement, complete)).toMatchObject({
+    kind: 'placement', label: 'Structure selected', placements: [selectedPlacement],
+  })
+  complete.set(placementId(heartGroup.placements[18]), {
+    reference: { ...heartGroup.placements[18], layerId: 'veins' },
+  })
+  expect(targetForPlacement(selectedPlacement, complete).kind).toBe('placement')
+  expect(targetForPlacement({ ...selectedPlacement, mappingRevision: 'stale' }, complete).kind)
+    .toBe('placement')
+  expect(targetForPlacement({ ...selectedPlacement, assetRevision: 'stale' }, complete).kind)
+    .toBe('placement')
+
+  const diagnostics: string[] = []
+  const changedHeart = assetResources.map(resource => resource.id === 'heart'
+    ? { ...resource, revision: 'unverified-revision' }
+    : resource)
+  const resolved = resolveSelectionGroups(changedHeart, message => diagnostics.push(message))
+  expect(resolved.some(group => group.id === heartGroup.id)).toBe(false)
+  expect(diagnostics).toContain(
+    'Ignoring stale selection group "heart-exploration": asset or mapping revision does not match',
+  )
+})
+
+test('selection and camera snapshots remain independent across isolate and restore', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  await button(page, 'Restore view').click()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(layerSwitch(page, 'Muscular System')).toBeChecked()
+  await expect(layerSwitch(page, 'Skeletal System')).toBeChecked()
+  await button(page, 'Clear selection').click()
+  await ready(page)
+
+  await openCardio(page)
+  await button(page, 'Isolate Cardiovascular System').click()
+  await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'heart')
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  const beforeRestore = await cameraPose(page)
+  await button(page, 'Restore view').click()
+  await expect(page.locator('.selection-feedback')).toHaveCount(0)
+  await ready(page)
+  expect(await cameraPose(page)).not.toEqual(beforeRestore)
+})
+
+test('reduced motion skips autofocus and camera restoration animations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  const before = await cameraPose(page)
+  await clickSelectionProbe(page, 'left-femur')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  await button(page, 'Clear selection').click()
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  const after = await cameraPose(page)
+  for (const key of ['camera', 'target', 'orientation'] as const) {
+    after[key].forEach((value, index) => expect(value).toBeCloseTo(before[key][index], 6))
+  }
+})
+
+test('selection clones are replaced and disposed when changing or clearing targets', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  const cloneCount = () => canvas(page).evaluate(element => Array.from(element.attributes)
+    .filter(attribute => attribute.name.startsWith('data-highlight-clones-'))
+    .reduce((total, attribute) => total + Number(attribute.value), 0))
+  await clickSelectionProbe(page, 'left-femur')
+  await expect.poll(cloneCount).toBeGreaterThan(0)
+  await clickSelectionProbe(page, 'left-first-rib')
+  await expect.poll(cloneCount).toBeGreaterThan(0)
+  await button(page, 'Clear selection').click()
+  await expect.poll(cloneCount).toBe(0)
+})
+
+test('shared geometry selection highlights only the currently rendered owner', async ({ page }) => {
+  const requests = assetCounts(page)
+  await page.goto('/')
+  await ready(page)
+  await expect(canvas(page)).toHaveAttribute('data-muscular-system-shared', '2')
+  await expect(canvas(page)).toHaveAttribute('data-skeletal-system-shared', '0')
+  await clickSelectionProbe(page, 'shared-tendon-muscular')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await expect(canvas(page)).toHaveAttribute('data-selected-layer', 'muscular-system')
+  await expect(canvas(page)).toHaveAttribute('data-highlight-clones-muscular-system', /[1-9]\d*/)
+  await expect(canvas(page)).toHaveAttribute('data-highlight-clones-skeletal-system', '0')
+  expect(requests).toEqual({ [muscle]: 1, [skeleton]: 1 })
+})
+
+test('dragging anatomy does not select it, while touch rotation and pinch retain a selection', async ({ browser }) => {
+  const page = await browser.newPage({
+    reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+  })
+  try {
+    await page.goto(url)
+    await ready(page)
+    await sheet(page).tap()
+    await button(page, 'Isolate Muscular System').scrollIntoViewIfNeeded()
+    await button(page, 'Isolate Muscular System').tap()
+    await expect(page.getByText('Viewing Muscular System', { exact: true })).toBeVisible()
+    const point = JSON.parse((await canvas(page).getAttribute('data-selection-probes'))!)['left-biceps']
+    const bounds = (await canvas(page).boundingBox())!
+    const x = bounds.x + point.x
+    const y = bounds.y + point.y
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x, y, id: 1, radiusX: 5, radiusY: 5, force: 1 }],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: x + 28, y: y + 14, id: 1, radiusX: 5, radiusY: 5, force: 1 }],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.locator('.selection-feedback')).toHaveCount(0)
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [
+        { x: x - 22, y, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+        { x: x + 22, y, id: 2, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [
+        { x: x - 34, y: y + 12, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+        { x: x + 34, y: y - 12, id: 2, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.locator('.selection-feedback')).toHaveCount(0)
+    await button(page, 'Reset camera').tap()
+
+    const current = JSON.parse((await canvas(page).getAttribute('data-selection-probes'))!)['left-biceps']
+    await page.touchscreen.tap(bounds.x + current.x, bounds.y + current.y)
+    await expect(selectedLabel(page)).toHaveText('Structure selected')
+    const selectedBounds = (await canvas(page).boundingBox())!
+    const rotationX = selectedBounds.x + selectedBounds.width / 2
+    const rotationY = selectedBounds.y + selectedBounds.height / 2
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [
+        { x: rotationX, y: rotationY, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [
+        { x: rotationX + 24, y: rotationY + 12, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(selectedLabel(page)).toHaveText('Structure selected')
+    const canvasBounds = (await canvas(page).boundingBox())!
+    const touchCenter = { x: canvasBounds.x + canvasBounds.width / 2, y: canvasBounds.y + canvasBounds.height / 2 }
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [
+        { ...touchCenter, x: touchCenter.x - 22, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+        { ...touchCenter, x: touchCenter.x + 22, id: 2, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [
+        { ...touchCenter, x: touchCenter.x - 34, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+        { ...touchCenter, x: touchCenter.x + 34, id: 2, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(selectedLabel(page)).toHaveText('Structure selected')
+    await expect(canvas(page)).toHaveAttribute('data-selected-layer', 'muscular-system')
+  } finally {
+    await page.close()
+  }
+})
+
+const orientationAxes = {
+  Front: [0, 0, 1], Back: [0, 0, -1], Left: [1, 0, 0], Right: [-1, 0, 0],
+} as const
+type Orientation = keyof typeof orientationAxes
+
+const worldFrame = async (page: Page) =>
+  (await canvas(page).getAttribute('data-frame-bounds'))!.split(',').map(Number)
+
+async function projectedFrame(page: Page, bounds: number[], view: Orientation) {
+  const element = canvas(page)
+  const viewport = (await element.boundingBox())!
+  const pose = await cameraPose(page)
+  const camera = new PerspectiveCamera(33, viewport.width / viewport.height, .008, 30)
+  const target = new Vector3().fromArray(pose.target)
+  camera.position.fromArray(pose.camera)
+  camera.quaternion.fromArray(pose.orientation)
+  camera.updateMatrixWorld()
+  const center = new Vector3().fromArray(bounds).lerp(new Vector3().fromArray(bounds, 3), .5)
+  const offset = camera.position.clone().sub(target)
+  const axis = new Vector3(...orientationAxes[view])
+  expect(offset.clone().normalize().dot(axis)).toBeGreaterThan(.999)
+  expect(target.distanceTo(center)).toBeLessThan(.0001)
+  const centerProjection = center.clone().project(camera)
+  expect(Math.max(Math.abs(centerProjection.x), Math.abs(centerProjection.y))).toBeLessThan(.05)
+
+  const projected = [bounds[0], bounds[3]].flatMap(x =>
+    [bounds[1], bounds[4]].flatMap(y => [bounds[2], bounds[5]].map(z => new Vector3(x, y, z).project(camera))))
+  for (const { x, y, z } of projected) {
+    expect(Math.abs(x)).toBeLessThan(.99)
+    expect(Math.abs(y)).toBeLessThan(.99)
+    expect(z).toBeGreaterThan(-1)
+    expect(z).toBeLessThan(1)
+  }
+  const { top, bottom } = await element.evaluate(canvas => ({
+    top: canvas.closest('.stage')!.querySelector('.stage-top')!.getBoundingClientRect().bottom,
+    bottom: canvas.closest('.stage')!.querySelector('.stage-bottom')!.getBoundingClientRect().top,
+  }))
+  const low = viewport.y + (1 - Math.max(...projected.map(point => point.y))) * viewport.height / 2
+  const high = viewport.y + (1 - Math.min(...projected.map(point => point.y))) * viewport.height / 2
+  expect(low).toBeGreaterThanOrEqual(top - 1)
+  expect(high).toBeLessThanOrEqual(bottom + 1)
+  const width = Math.max(...projected.map(point => point.x)) - Math.min(...projected.map(point => point.x))
+  return { fill: Math.max(width / 2, (high - low) / viewport.height), distance: offset.length() }
+}
+
+async function orient(page: Page, direction: Orientation) {
+  await button(page, direction + ' view').click()
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+}
+
+test('camera presets keep selected Heart centered and close through all four views', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'heart')
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  const heartBounds = await worldFrame(page)
+  const initial = await projectedFrame(page, heartBounds, 'Front')
+  expect(initial.fill).toBeGreaterThan(.5)
+  await shot(page, 'heart-front')
+  for (const view of ['Back', 'Left', 'Right', 'Front'] as const) {
+    await orient(page, view)
+    const frame = await projectedFrame(page, heartBounds, view)
+    expect(frame.fill).toBeGreaterThan(initial.fill * .72)
+    expect(frame.distance).toBeLessThan(initial.distance * 1.7)
+    await expect(canvas(page)).toHaveAttribute('data-selected-target', 'target:heart-exploration')
+    await expect(canvas(page)).toHaveAttribute('data-highlight-clones-heart', /[1-9]\d*/)
+    if (view !== 'Front') await shot(page, 'heart-' + view.toLowerCase())
+  }
+})
+
+const regionalPresets = [
+  ['Respiratory System', 'left-lung', 'Left lung', 'Back', 'lung-back'],
+  ['Digestive System', 'liver', 'Liver', 'Left', 'liver-left'],
+  ['Skeletal System', 'left-femur', 'Structure selected', 'Right', 'femur-right'],
+  ['Skeletal System', 'left-first-rib', 'Structure selected', 'Back', 'small-bone-back'],
+  ['Muscular System', 'left-biceps', 'Structure selected', 'Left', 'small-muscle-selected'],
+  ['Arteries', 'abdominal-aorta', 'Structure selected', 'Right', 'artery-selected'],
+  ['Veins', 'inferior-vena-cava', 'Structure selected', 'Left', 'vein-selected'],
+] as const
+
+for (const [layer, probe, label, view, image] of regionalPresets) {
+  test(`camera presets frame selected ${probe} from ${view}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.goto('/')
+    await ready(page)
+    if (layer === 'Arteries' || layer === 'Veins') await openCardio(page)
+    await button(page, `Isolate ${layer}`).click()
+    await expect(page.getByText(`Viewing ${layer}`, { exact: true })).toBeVisible()
+    await clickSelectionProbe(page, probe)
+    await expect(selectedLabel(page)).toHaveText(label)
+    const target = (await canvas(page).getAttribute('data-selected-target'))!
+    const frame = await worldFrame(page)
+    await orient(page, view)
+    expect((await projectedFrame(page, frame, view)).fill).toBeGreaterThan(.44)
+    await expect(canvas(page)).toHaveAttribute('data-selected-target', target)
+    if (probe === 'left-biceps' || probe === 'abdominal-aorta') {
+      await shot(page, `${image}-${view.toLowerCase()}`)
+      await orient(page, 'Front')
+      await projectedFrame(page, frame, 'Front')
+      await expect(canvas(page)).toHaveAttribute('data-selected-target', target)
+    }
+    await shot(page, image)
+  })
+}
+
+test('camera presets prioritize visible isolation and fall back to the whole body', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await button(page, 'Reset camera').click()
+  const body = await worldFrame(page)
+  await orient(page, 'Back')
+  expect((await projectedFrame(page, body, 'Back')).fill).toBeGreaterThan(.7)
+  await shot(page, 'full-body-back')
+  await orient(page, 'Front')
+  await openCardio(page)
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  const heart = await worldFrame(page)
+  await orient(page, 'Back')
+  expect((await projectedFrame(page, heart, 'Back')).fill).toBeGreaterThan(.68)
+  await expect(selectedLabel(page)).toHaveCount(0)
+  await shot(page, 'heart-isolated-back')
+  await button(page, 'Isolate Cardiovascular System').click()
+  await expect(page.getByText('Viewing Cardiovascular System', { exact: true })).toBeVisible()
+  const group = await worldFrame(page)
+  expect(group[4] - group[1]).toBeGreaterThan(heart[4] - heart[1])
+  await orient(page, 'Right')
+  expect((await projectedFrame(page, group, 'Right')).fill).toBeGreaterThan(.68)
+  await shot(page, 'cardiovascular-isolated')
+  await button(page, 'Restore view').click()
+  await projectedFrame(page, body, 'Front')
+})
+
+test('camera presets respect intentional zoom and Clear or Escape restores the selection snapshot', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  for (const clear of ['button', 'escape']) {
+    const before = await cameraPose(page)
+    await clickSelectionProbe(page, 'heart')
+    await expect(selectedLabel(page)).toHaveText('Heart')
+    const bounds = await worldFrame(page)
+    await orient(page, 'Back')
+    const ordinary = await projectedFrame(page, bounds, 'Back')
+    await orient(page, 'Front')
+    const front = await projectedFrame(page, bounds, 'Front')
+    const region = page.getByRole('region', { name: 'Interactive anatomy viewport' })
+    await region.focus()
+    await region.press('+')
+    expect(await distance(page)).toBeLessThan(front.distance)
+    await orient(page, 'Back')
+    const zoomed = await projectedFrame(page, bounds, 'Back')
+    expect(zoomed.distance).toBeLessThan(ordinary.distance * .95)
+    expect(zoomed.fill).toBeGreaterThan(ordinary.fill)
+    await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+    if (clear === 'button') await button(page, 'Clear selection').click()
+    else await page.keyboard.press('Escape')
+    await expect(selectedLabel(page)).toHaveCount(0)
+    await expect(canvas(page)).toHaveAttribute('data-highlight-clones-heart', '0')
+    await expect.poll(() => cameraPose(page)).toEqual(before)
+  }
+  await shot(page, 'selection-cleared')
+})
+
+test('camera presets follow an arc, prioritize the latest direction and yield to orbit input', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await openCardio(page)
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'heart')
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  const bounds = await worldFrame(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const samples = await canvas(page).evaluate(element => {
+    const back = document.querySelector<HTMLButtonElement>('[aria-label="Back view"]')!
+    const offsets: number[][] = []
+    return new Promise<number[][]>(resolve => {
+      back.click()
+      const sample = () => {
+        const eye = element.dataset.camera!.split(',').map(Number)
+        const target = element.dataset.target!.split(',').map(Number)
+        offsets.push(eye.map((position, index) => position - target[index]))
+        if (element.dataset.transitioning) requestAnimationFrame(sample)
+        else resolve(offsets)
+      }
+      requestAnimationFrame(sample)
+    })
+  })
+  const radius = Math.hypot(...bounds.slice(0, 3).map((value, index) => (bounds[index + 3] - value) / 2))
+  expect(samples.every(offset => Math.hypot(...offset) > radius)).toBe(true)
+  expect(samples.some(offset => Math.abs(offset[0]) > radius)).toBe(true)
+  await projectedFrame(page, bounds, 'Back')
+  await page.evaluate(() => {
+    for (const view of ['Front', 'Left', 'Right']) {
+      document.querySelector<HTMLButtonElement>(`[aria-label="${view} view"]`)!.click()
+    }
+  })
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  await projectedFrame(page, bounds, 'Right')
+  const viewport = (await canvas(page).boundingBox())!
+  await page.mouse.move(viewport.x + viewport.width / 2, viewport.y + viewport.height / 2)
+  await button(page, 'Front view').evaluate(element => (element as HTMLButtonElement).click())
+  await expect(canvas(page)).toHaveAttribute('data-transitioning', 'true')
+  await page.mouse.down()
+  await page.mouse.move(viewport.x + viewport.width / 2 + 28, viewport.y + viewport.height / 2 + 12)
+  await page.mouse.up()
+  await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  const manual = await cameraPose(page)
+  await painted(page)
+  expect(await cameraPose(page)).toEqual(manual)
+})
+
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  test(`camera presets frame selected Heart on touch ${width}×${height} with reduced motion`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+    try {
+      await page.goto(url)
+      await ready(page)
+      await sheet(page).tap()
+      await openCardio(page)
+      await button(page, 'Isolate Heart').tap()
+      await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+      await painted(page)
+      const probe = JSON.parse((await canvas(page).getAttribute('data-selection-probes'))!).heart
+      const viewport = (await canvas(page).boundingBox())!
+      await page.touchscreen.tap(viewport.x + probe.x, viewport.y + probe.y)
+      await expect(selectedLabel(page)).toHaveText('Heart')
+      const bounds = await worldFrame(page)
+      for (const view of ['Front', 'Back'] as const) {
+        await button(page, view + ' view').tap()
+        await expect(canvas(page)).not.toHaveAttribute('data-transitioning', 'true')
+        expect((await projectedFrame(page, bounds, view)).fill).toBeGreaterThan(.4)
+        await expect(canvas(page)).toHaveAttribute('data-highlight-clones-heart', /[1-9]\d*/)
+        await shot(page, `mobile-${width > height ? 'landscape-' : ''}heart-${view.toLowerCase()}`)
+      }
+      await button(page, 'Expand').tap()
+      await expect(page.locator('.workspace')).toHaveAttribute('data-sheet', 'full')
+      await painted(page)
+      await button(page, 'Left view').tap()
+      expect((await projectedFrame(page, bounds, 'Left')).fill).toBeGreaterThan(.4)
+      await expect(selectedLabel(page)).toHaveText('Heart')
+      await shot(page, `mobile-${width > height ? 'landscape-' : ''}heart-expanded`)
+    } finally {
+      await page.close()
+    }
+  })
+}
+
+test('selection framing visual review captures representative anatomy on desktop and mobile', async ({ page, browser }) => {
+  test.setTimeout(300_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await ready(page)
+  await shot(page, 'selection-default-musculoskeletal')
+
+  await openCardio(page)
+  await button(page, 'Isolate Heart').click()
+  await expect(page.getByText('Viewing Heart', { exact: true })).toBeVisible()
+  await expect(canvas(page)).toHaveAttribute('data-heart-triangles', '148219')
+  await clickSelectionProbe(page, 'heart')
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  await shot(page, 'selection-heart-focused')
+  await button(page, 'Back view').click()
+  await expect(selectedLabel(page)).toHaveText('Heart')
+  await shot(page, 'selection-heart-back')
+  await button(page, 'Clear selection').click()
+  await button(page, 'Reset viewer').click()
+  await ready(page)
+
+  const captureIsolated = async (layer: string, probe: string, label: string, image: string) => {
+    await button(page, `Isolate ${layer}`).click()
+    await expect(page.getByText(`Viewing ${layer}`, { exact: true })).toBeVisible()
+    await clickSelectionProbe(page, probe)
+    await expect(selectedLabel(page)).toHaveText(label)
+    const frame = (await canvas(page).getAttribute('data-frame-bounds'))!.split(',').map(Number)
+    expect(frame).toHaveLength(6)
+    expect(frame.every(Number.isFinite)).toBe(true)
+    expect(await distance(page)).toBeGreaterThanOrEqual(0.08)
+    expect(await distance(page)).toBeLessThanOrEqual(12)
+    await shot(page, image)
+    await button(page, 'Clear selection').click()
+    await button(page, 'Restore view').click()
+  }
+
+  await captureIsolated('Respiratory System', 'left-lung', 'Left lung', 'selection-left-lung-focused')
+  await captureIsolated('Respiratory System', 'right-lung', 'Right lung', 'selection-right-lung-focused')
+  await captureIsolated('Digestive System', 'liver', 'Liver', 'selection-liver-focused')
+  await captureIsolated('Urinary System', 'left-kidney', 'Structure selected', 'selection-kidney-focused')
+  await captureIsolated('Skeletal System', 'left-femur', 'Structure selected', 'selection-femur-focused')
+  await captureIsolated('Skeletal System', 'left-first-rib', 'Structure selected', 'selection-small-bone-focused')
+  await captureIsolated('Muscular System', 'left-biceps', 'Structure selected', 'selection-small-muscle-focused')
+
+  await openCardio(page)
+  await button(page, 'Isolate Arteries').click()
+  await expect(page.getByText('Viewing Arteries', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'abdominal-aorta')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await shot(page, 'selection-arterial-placement-focused')
+  await button(page, 'Clear selection').click()
+  await button(page, 'Restore view').click()
+  await button(page, 'Isolate Veins').click()
+  await expect(page.getByText('Viewing Veins', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'inferior-vena-cava')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await shot(page, 'selection-venous-placement-focused')
+  await button(page, 'Clear selection').click()
+  await button(page, 'Restore view').click()
+
+  await button(page, 'Reset viewer').click()
+  await button(page, 'Isolate Skeletal System').click()
+  await expect(page.getByText('Viewing Skeletal System', { exact: true })).toBeVisible()
+  await clickSelectionProbe(page, 'left-femur')
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await button(page, 'Restore view').click()
+  await expect(selectedLabel(page)).toHaveText('Structure selected')
+  await shot(page, 'selection-multiple-layers')
+
+  const mobile = await browser.newPage({
+    reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+  })
+  try {
+    await mobile.goto(url)
+    await ready(mobile)
+    await sheet(mobile).tap()
+    await button(mobile, 'Isolate Muscular System').scrollIntoViewIfNeeded()
+    await button(mobile, 'Isolate Muscular System').tap()
+    await expect(mobile.getByText('Viewing Muscular System', { exact: true })).toBeVisible()
+    const point = JSON.parse((await canvas(mobile).getAttribute('data-selection-probes'))!)['left-biceps']
+    const bounds = (await canvas(mobile).boundingBox())!
+    await mobile.touchscreen.tap(bounds.x + point.x, bounds.y + point.y)
+    await expect(mobile.locator('.selection-feedback span')).toHaveText('Structure selected')
+    await shot(mobile, 'selection-mobile-focused')
+
+    const touch = await mobile.context().newCDPSession(mobile)
+    const canvasBounds = (await canvas(mobile).boundingBox())!
+    const centerX = canvasBounds.x + canvasBounds.width / 2
+    const centerY = canvasBounds.y + canvasBounds.height / 2
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [
+        { x: centerX - 22, y: centerY, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+        { x: centerX + 22, y: centerY, id: 2, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [
+        { x: centerX - 34, y: centerY + 12, id: 1, radiusX: 5, radiusY: 5, force: 1 },
+        { x: centerX + 34, y: centerY - 12, id: 2, radiusX: 5, radiusY: 5, force: 1 },
+      ],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(mobile.locator('.selection-feedback span')).toHaveText('Structure selected')
+    await shot(mobile, 'selection-mobile-after-pinch')
+    await button(mobile, 'Clear selection').tap()
+    await expect(mobile.locator('.selection-feedback')).toHaveCount(0)
+    await shot(mobile, 'selection-mobile-cleared')
+  } finally {
+    await mobile.close()
   }
 })

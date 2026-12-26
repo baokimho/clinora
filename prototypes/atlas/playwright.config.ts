@@ -1,14 +1,15 @@
 import { defineConfig } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const evidence = fileURLToPath(new URL('../../Clinora-Assets/working/atlas-15-3b-cardiovascular-ui/', import.meta.url))
+export const evidence = fileURLToPath(new URL('../../Clinora-Assets/working/atlas-15-3c-camera-refinement/', import.meta.url))
 mkdirSync(evidence, { recursive: true })
 export const url = 'http://127.0.0.1:4183'
 
 export default defineConfig({
   testDir: './tests',
-  outputDir: evidence + 'test-results',
+  outputDir: join(evidence, 'test-results'),
   workers: 1,
   timeout: 120_000,
   use: {

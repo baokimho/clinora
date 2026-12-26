@@ -126,8 +126,12 @@ input[type=range] { width: 100%; margin: 0; min-height: 24px; accent-color: var(
 }
 .viewport { position: absolute; inset: 63px 0 84px; touch-action: none; }
 .viewport:focus-visible { outline-offset: -4px; }
-.stage-top { position: absolute; inset: 16px 16px auto; display: flex; align-items: center; justify-content: space-between; pointer-events: none; gap: 8px; }
+.stage-top { position: absolute; inset: 16px 16px auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; pointer-events: none; gap: 8px; }
 .panel-toggle { pointer-events: auto; box-shadow: var(--shadow); }
+.selection-feedback { pointer-events: auto; display: flex; align-items: center; gap: 5px; max-width: min(100%, 320px);
+  min-height: 44px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); box-shadow: var(--shadow); }
+.selection-feedback span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
 .isolation-bar { pointer-events: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; display: flex; align-items: center; gap: 6px; padding: 0 5px 0 9px; }
 .isolation-bar span { font-weight: 700; font-size: 13px; }
 .stage-status { margin-inline-start: auto;
@@ -190,6 +194,7 @@ input[type=range] { width: 100%; margin: 0; min-height: 24px; accent-color: var(
   .layer-list { padding-inline: 12px; border-top: 1px solid var(--line); }
   .layer-action { min-height: 44px; }
   .stage-top { inset: 6px 8px auto; }
+  .selection-feedback { order: 3; flex: 1 1 100%; justify-content: center; max-width: 100%; }
   .identity { gap: 8px; }
   .brand { font-size: 18px; }
   h1 { font-size: 15px; }
@@ -208,9 +213,17 @@ input[type=range] { width: 100%; margin: 0; min-height: 24px; accent-color: var(
   .isolation-bar .layer-action { padding-inline: 5px; }
 }
 
+@media (max-width: 799px) and (orientation: portrait) {
+  .workspace[data-sheet=full]:has(.selection-feedback) {
+    grid-template-rows: minmax(0, 1fr) min(74%, max(60px, calc(100% - 220px)));
+  }
+  .workspace[data-sheet=full] .stage:has(.selection-feedback) .viewport { inset-block-start: 108px; }
+}
+
 @media (max-height: 470px) and (orientation: landscape) {
   .app { grid-template-rows: 46px minmax(0, 1fr); }
   .workspace[data-sheet=full] { grid-template-rows: minmax(0, 1fr) min(64%, max(60px, calc(100% - 150px))); }
   .workspace[data-sheet=half] { grid-template-rows: minmax(0, 1fr) 34%; }
   .viewport { inset: 49px 0 53px; }
+  .selection-feedback { flex: 0 1 auto; margin-inline-start: auto; }
 }

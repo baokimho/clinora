@@ -16,12 +16,19 @@ export const layers = [
 export const cardiovascularResources = {
   heart: {
     revision: 'bb08988e3ea09208ce44b97786b7eb1072daad861af05a09deb1a061fe3a0b0c',
+    mappingRevision: 'd516bc5538bc761625424bf29f611e9625bdfa5ec11d208138b2efb287779ba0',
   },
   'vascular-network': {
     revision: 'c78b887837944166d12ef4f7d8d4c027bb69574d7f2013b0d98848e6eda2f00d',
     sourceRevision: '663dc1e7237c1781daa9e12bb29b0642e0b0496391cc946664f4cb52578f2732',
     mappingRevision: 'd516bc5538bc761625424bf29f611e9625bdfa5ec11d208138b2efb287779ba0',
   },
+} as const
+
+export const selectionMappingRevisions = {
+  skeletal: '87decbb7f58f1ba074cbb16fb6d72088269368f73f5a206d6ef4d2f965d78359',
+  muscular: '28ff666cf372eb0c7a5cbb8c2e428a5f0d841370b4fcba7bdd71646480969d7d',
+  visceral: 'ef1042cf72d103795f6e7600a4a303ed6a7ec62e92ea364ddd157272be16c785',
 } as const
 
 export const cardiovascularLayers = [
@@ -42,16 +49,30 @@ export type LayerStates = Record<LayerId, LayerState>
 export type AssetResource = {
   id: AssetId
   revision: string
+  mappingRevision: string
   layerIds: readonly LayerId[]
   membershipUrl?: string
 }
 
 export const assetResources: readonly AssetResource[] = [
-  ...layers.map(({ id, revision }) => ({ id, revision, layerIds: [id] })),
-  { id: 'heart', revision: cardiovascularResources.heart.revision, layerIds: ['heart'] },
+  ...layers.map(({ id, revision }) => ({
+    id,
+    revision,
+    mappingRevision: id === 'skeletal-system' ? selectionMappingRevisions.skeletal
+      : id === 'muscular-system' || id === 'muscular-insertions' ? selectionMappingRevisions.muscular
+        : selectionMappingRevisions.visceral,
+    layerIds: [id],
+  })),
+  {
+    id: 'heart',
+    revision: cardiovascularResources.heart.revision,
+    mappingRevision: cardiovascularResources.heart.mappingRevision,
+    layerIds: ['heart'],
+  },
   {
     id: 'vascular-network',
     revision: cardiovascularResources['vascular-network'].revision,
+    mappingRevision: cardiovascularResources['vascular-network'].mappingRevision,
     layerIds: ['arteries', 'veins'],
     membershipUrl: '/atlas-assets/cardiovascular-groups.json',
   },

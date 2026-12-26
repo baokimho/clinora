@@ -2,7 +2,7 @@ import { Component, StrictMode, useCallback, useEffect, useEffectEvent, useLayou
 import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
 import '@fontsource-variable/dm-sans'
-import { AtlasScene, type CameraAction, type CameraNavigation, type CameraPose, type View } from './scene'
+import { AtlasScene, type ActiveSelection, type CameraAction, type CameraNavigation, type CameraPose, type View } from './scene'
 import {
   allLayers, cardiovascularLayers, initialLayers, isDisplayed, layers,
   type CardiovascularLayerId, type LayerId, type LayerState, type LayerStates, type LoadState,
@@ -117,7 +117,9 @@ function Atlas() {
   const [layerStates, setLayerStates] = useState(initialLayers)
   const [rendererAttempt, setRendererAttempt] = useState(0)
   const [contextLost, setContextLost] = useState(false)
+  const [selection, setSelection] = useState<ActiveSelection | null>(null)
   const app = useRef<HTMLDivElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
   const isolationAction = useRef<HTMLButtonElement>(null)
   const navigation = useRef<CameraNavigation | null>(null)
   const panelToggle = useRef<HTMLButtonElement>(null)
@@ -127,7 +129,10 @@ function Atlas() {
   const cardiovascularMemory = useRef<Record<CardiovascularLayerId, CardiovascularState> | null>(null)
   const restoreFocus = useRef(false)
   const drag = useRef<{ y: number; moved: boolean } | null>(null)
-  const loseContext = useCallback(() => setContextLost(true), [])
+  const loseContext = useCallback(() => {
+    setSelection(null)
+    setContextLost(true)
+  }, [])
   const updateLayer = useCallback((id: LayerId, update: (layer: LayerState) => LayerState) => {
     setLayerStates(previous => {
       const layer = update(previous[id])
@@ -137,6 +142,12 @@ function Atlas() {
   const onLoad = useCallback((id: LayerId, attempt: number, status: LoadState) => {
     updateLayer(id, layer => layer.attempt === attempt && layer.status === 'loading' ? { ...layer, status } : layer)
   }, [updateLayer])
+  const clearSelection = (restoreCamera = true) => {
+    const selectionHadFocus = app.current?.querySelector('.selection-feedback')?.contains(document.activeElement)
+    if (restoreCamera && selection?.previousCamera) navigation.current?.restore(selection.previousCamera)
+    setSelection(null)
+    if (selectionHadFocus) requestAnimationFrame(() => viewport.current?.focus())
+  }
 
   const requested = isolation?.requested
   const active = isolation?.active
@@ -198,7 +209,7 @@ function Atlas() {
     else if (action === 'reset' && isolated && isolated !== 'cardiovascular-system') {
       navigation.current?.focus(isolated, true)
     }
-    else navigation.current?.move(action)
+    else navigation.current?.move(action, isolatedLayers)
   }
   const restore = (returnFocus = true) => {
     if (isolated && isolation?.previous) navigation.current?.restore(isolation.previous)
@@ -314,6 +325,7 @@ function Atlas() {
     ])) as LayerStates)
   }
   const resetViewer = () => {
+    clearSelection(false)
     cardiovascularMemory.current = null
     setIsolation(null)
     setLayerStates(previous => {
@@ -329,6 +341,7 @@ function Atlas() {
     navigation.current?.move('reset')
   }
   const retryRenderer = () => {
+    clearSelection(false)
     setLayerStates(previous => Object.fromEntries(allLayers.map(({ id }) => [
       id, previous[id].status === 'idle' ? previous[id] : {
         ...previous[id], status: 'loading', attempt: previous[id].attempt + 1,
@@ -386,7 +399,9 @@ function Atlas() {
           onChange={event => setOpacity(id, event.currentTarget.valueAsNumber)} />
         <div className="layer-actions">
           <button type="button" className="layer-action" aria-label={`Focus ${label}`}
-            disabled={contextLost || status !== 'ready'} onClick={() => navigation.current?.focus(id)}>Focus</button>
+            disabled={contextLost || status !== 'ready'} onClick={() => {
+              navigation.current?.focus(id)
+            }}>Focus</button>
           <button type="button" className="layer-action" id={id + '-isolate'} aria-label={`Isolate ${label}`}
             disabled={contextLost || isolated === id}
             onClick={() => isolate(id)}>Isolate</button>
@@ -417,6 +432,8 @@ function Atlas() {
     } else if (clean) {
       setClean(false)
       cleanToggle.current?.focus()
+    } else if (selection) {
+      clearSelection()
     } else if (isolation) endIsolation()
   })
   useEffect(() => {
@@ -528,7 +545,9 @@ function Atlas() {
             </div>}
             <div className="cardiovascular-actions" role="group" aria-label="Cardiovascular System actions">
               <button type="button" className="layer-action" aria-label="Focus Cardiovascular System"
-                disabled={contextLost || !cardiovascularFocusable} onClick={focusCardiovascular}>Focus</button>
+                disabled={contextLost || !cardiovascularFocusable} onClick={() => {
+                  focusCardiovascular()
+                }}>Focus</button>
               <button type="button" className="layer-action" id="cardiovascular-isolate"
                 aria-label="Isolate Cardiovascular System"
                 disabled={contextLost || isolation?.requested === 'cardiovascular-system'}
@@ -547,15 +566,18 @@ function Atlas() {
           </div>
         </aside>
         <main className="stage">
-          <div className="viewport" tabIndex={0} role="region" aria-label="Interactive anatomy viewport"
+          <div className="viewport" ref={viewport} tabIndex={0} role="region" aria-label="Interactive anatomy viewport"
             aria-describedby="camera-hint" onKeyDown={workspaceKeys}>
             {contextLost ? rendererFallback : (
               <RendererBoundary key={rendererAttempt} onFailure={loseContext}>
                 <Canvas frameloop="demand" dpr={[1, 1.5]} resize={{ debounce: 0 }}
                   camera={{ fov: 33, near: 0.008, far: 30, position: [0, 0.9, 4] }}
+                  onPointerMissed={event => {
+                    if (event.button === 0) clearSelection(false)
+                  }}
                   fallback={rendererFallback}>
                   <AtlasScene navigation={navigation} layerStates={presentation}
-                    onLoad={onLoad} onContextLost={loseContext} />
+                    onLoad={onLoad} onContextLost={loseContext} selection={selection} onSelect={setSelection} />
                 </Canvas>
               </RendererBoundary>
             )}
@@ -566,6 +588,10 @@ function Atlas() {
               hidden={clean} onClick={() => setPanelOpen(value => !value)}>
               <Icon name="panel" /><span>{panelOpen ? 'Hide panel' : 'Show panel'}</span>
             </button>
+            {!contextLost && selection && <div className="selection-feedback">
+              <span aria-live="polite" aria-atomic="true">{selection.target.label}</span>
+              <button type="button" className="layer-action" onClick={() => clearSelection()}>Clear selection</button>
+            </div>}
             {!contextLost && isolation && requested && <div className="isolation-bar">
               <span role="status">{isolationStatus}</span>
               {isolationFailed && <button type="button" className="layer-action"
